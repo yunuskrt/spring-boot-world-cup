@@ -2,11 +2,9 @@
 
 ## Stack
 
-<!-- Filled in by Phase 01 of each project -->
-
-- Java <version>, Spring Boot <version>, Maven wrapper (`./mvnw`)
-- Database: <MySQL version>; other data sources: <none | Redis version>
-- Runs with Docker Compose: <services>
+- Java 17, matching the starter's Dockerfile images. Spring Boot: version decided in Phase 01. Maven wrapper (`./mvnw`).
+- Database: MySQL (the starter's `mysql:8.0.28-oracle` image; version decided in Phase 01). Other data sources: none yet. Adding one, e.g. Redis, is Open Question 9 in `project-overview.md`.
+- Runs with Docker Compose: `app` (built from `Dockerfile`) and `mysqldb` (initialized from `mysql-db-dump.sql`).
 
 ## Layout
 
@@ -96,4 +94,6 @@
 
 ## Project Rules
 
-<!-- Project-specific hard rules, filled in per project -->
+- `controller/StatusController.java` is never modified, moved or reformatted. It stays byte for byte as the starter shipped it, and is excluded from Spotless.
+- Every MySQL table is created in `mysql-db-dump.sql`. That file is the schema.
+- Any data source used alongside MySQL gets its container in `docker-compose.yml` and its init script in the repo.

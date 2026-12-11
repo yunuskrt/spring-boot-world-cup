@@ -1,10 +1,10 @@
-# <Project Name> — Backend
+# World Cup — Backend
 
-<One-line pitch>
+A Spring Boot REST API for a mobile game: user progress, and a daily country-against-country World Cup tournament with real-time leaderboards.
 
 ## Architecture
 
-A single Spring Boot service. <Database> is the record; <cache, if any> holds only what can be rebuilt.
+A single Spring Boot service. MySQL is the record; any extra data source (none yet, see Open Question 9 in `project-overview.md`) holds only what can be rebuilt.
 
 ## Context Files
 
@@ -18,7 +18,7 @@ A single Spring Boot service. <Database> is the record; <cache, if any> holds on
 
 ## Commands
 
-- **Run**: `./mvnw spring-boot:run` (http://localhost:8080). Start the DB first with `docker compose up -d <db-service>`.
+- **Run**: `./mvnw spring-boot:run` (http://localhost:8080). Start the DB first with `docker compose up -d mysqldb`.
 - **Full stack**: `docker compose up --build`
 - **Build + every check**: `./mvnw verify` (unit + integration tests, Spotless check, Checkstyle)
 - **Unit tests**: `./mvnw test`, one class: `./mvnw test -Dtest=ClassNameTest`
@@ -35,4 +35,6 @@ A single Spring Boot service. <Database> is the record; <cache, if any> holds on
 - Pure rule classes import nothing from Spring, JPA or I/O
 - Never call `Instant.now()` / `LocalDate.now()` directly — use the injected `Clock`
 - Never trust a client-supplied value the server can compute
-<!-- Project-specific hard rules go here -->
+- `StatusController` is never modified, moved or reformatted
+- Every MySQL table is created in `mysql-db-dump.sql`
+- Any extra data source gets a container in `docker-compose.yml` and its init script in the repo

@@ -7,6 +7,7 @@
 - Ask before large refactors or architectural changes
 - Don't add features not in the project spec
 - Never delete files without clarification
+- When asking with the `AskUserQuestion` tool (settling Open Questions, clarifying unclear parts, choosing between options), write every question, option label and option description in both English and Turkish, English first: `Which tie rule? / Hangi eşitlik kuralı?`. The short header chip (12 characters at most) may stay in English.
 
 ## Workflow
 
