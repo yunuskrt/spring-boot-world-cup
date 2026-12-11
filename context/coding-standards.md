@@ -2,8 +2,8 @@
 
 ## Stack
 
-- Java 17, matching the starter's Dockerfile images. Spring Boot: version decided in Phase 01. Maven wrapper (`./mvnw`).
-- Database: MySQL (the starter's `mysql:8.0.28-oracle` image; version decided in Phase 01). Other data sources: none yet. Adding one, e.g. Redis, is Open Question 9 in `project-overview.md`.
+- Java 17, matching the starter's Dockerfile images. Spring Boot 4.2.0. Maven wrapper (`./mvnw`).
+- Database: MySQL 8.0.28 (the starter's `mysql:8.0.28-oracle` image). Other data sources: none yet. Adding one, e.g. Redis, is Open Question 9 in `project-overview.md`.
 - Runs with Docker Compose: `app` (built from `Dockerfile`) and `mysqldb` (initialized from `mysql-db-dump.sql`).
 
 ## Layout
@@ -97,3 +97,11 @@
 - `controller/StatusController.java` is never modified, moved or reformatted. It stays byte for byte as the starter shipped it, and is excluded from Spotless.
 - Every MySQL table is created in `mysql-db-dump.sql`. That file is the schema.
 - Any data source used alongside MySQL gets its container in `docker-compose.yml` and its init script in the repo.
+- Package by feature under `com.dreamgames.backendengineeringcasestudy`:
+  - `user/`, `tournament/`, `leaderboard/`, `common/` and `config/`.
+  - `controller/StatusController` stays where it is.
+  - A package is created by the phase that first needs it.
+- `mysql-db-dump.sql` is the only schema source. No Flyway or Liquibase.
+- No Lombok.
+- `BackendEngineeringCaseStudyApplication`'s three-line `System.out` banner is kept as the starter shipped it. It is the one allowed `System.out`, exempted in `config/checkstyle/suppressions.xml`. Everything else logs with SLF4J.
+- Context-loading tests (`@SpringBootTest`) are `*IT`, so the Docker image build (`mvn clean package`) never needs a database.

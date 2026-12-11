@@ -19,3 +19,5 @@ Not Started
 ## History
 
 <!-- Keep this updated. Earliest to latest -->
+
+- Phase 01 — Repo & Scaffold: Boot 4.2.0, Clock/Random beans, verify green

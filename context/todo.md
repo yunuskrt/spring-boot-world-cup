@@ -8,7 +8,7 @@ This todo file is for developer-side use.
 
 ## Phases
 
-- [ ] **Phase 01 — Repo & Scaffold**: Settle versions, tooling, package layout and project files.
+- [x] **Phase 01 — Repo & Scaffold**: Settle versions, tooling, package layout and project files.
 - [ ] **Phase 02 — Persistence & Schema**: JPA + MySQL wiring, users table in the dump, Compose healthcheck, Testcontainers.
 - [ ] **Phase 03 — Error Shape & Validation**: One error shape, @RestControllerAdvice, typed exceptions, base codes.
 - [ ] **Phase 04 — Create User**: 5,000 coins, level 1, random country, username; returns progress.

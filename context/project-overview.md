@@ -127,7 +127,7 @@ The brief targets **tens of millions of daily players** and grades "consideratio
 ## 🛠️ Tech Stack
 
 - **Java 17**, matching the starter's Dockerfile images (`maven:3.8.8-eclipse-temurin-17`, `eclipse-temurin:17-jre`).
-- **Spring Boot**: version decided in Phase 01.
+- **Spring Boot 4.2.0** (decided in Phase 01).
 - **Maven**, with the wrapper (`./mvnw`).
 - **MySQL 8.0.28** (`mysql:8.0.28-oracle`, from the starter's `docker-compose.yml`): the main persistent storage.
 - **Docker Compose**: the starter's `app` and `mysqldb` services.
