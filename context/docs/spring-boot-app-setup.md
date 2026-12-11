@@ -6,7 +6,7 @@ The guide has three parts:
 
 - **Part 1** analyses the reference repo: what each folder and file does, and how the workflow uses them.
 - **Part 2** builds the template, once. You end with a small Spring Boot app, the `context/` folder, the `.claude/` skills and agents, and `CLAUDE.md`, all on GitHub and marked as a template.
-- **Part 3** starts a new project from the template: creating the repo, bringing in the project's files, filling the context files and running the per-phase loop.
+- **Part 3** starts a real project from the template. The worked example is the Dream Games *World Cup* case study.
 
 Decisions already taken for this template:
 
@@ -14,10 +14,10 @@ Decisions already taken for this template:
 | --- | --- |
 | Reference → target | NestJS → plain Spring Boot (Java) |
 | Template contents | A minimal Spring Boot app, plus the workflow (`.claude/`, `context/`, `CLAUDE.md`) |
-| Java version | 17 (LTS). A project can change it in its Phase 01. |
+| Java version | 17 (LTS). It matches the case-study starter and its Dockerfile. |
 | GitHub | The github.com website plus plain `git`. No GitHub CLI (`gh`). |
 | Formatter / linter | Spotless (palantir-java-format) + Checkstyle, both run by `./mvnw verify` |
-| Build tool | Maven with the Maven wrapper |
+| Build tool | Maven with the Maven wrapper. The case-study starter uses Maven too. |
 
 ---
 
@@ -129,7 +129,7 @@ The rules that make it work. Every one of them carries over to Spring:
 
 | Need | Check | Notes |
 | --- | --- | --- |
-| JDK 17 (LTS) | `java --version` | The template targets 17. |
+| JDK 17 (LTS) | `java --version` | The template targets 17, like the case-study starter. |
 | Docker Desktop, **running** | `docker info` | The **Server:** section must show details, not `Cannot connect to the Docker daemon`. If it does, start Docker with `open -a Docker` and wait for the whale icon to settle. Needed for the DB and for Testcontainers. |
 | Git and a GitHub account | `git --version` | You create repos on github.com. If `git push` asks for a password, use a personal access token (Settings → Developer settings) or an SSH remote. |
 | Claude Code | `claude --version` | |
@@ -755,7 +755,7 @@ Not phases yet — promoted into the list above only when scoped.
 
 ### 4h. `context/docs/template-setup.md`
 
-This guide itself. Save it as `context/docs/template-setup.md`, so the template carries its own instructions, as `context/docs/backend-repo-setup.md` does in the reference.
+Copy this guide file (`spring-boot-template-setup.md`) to `context/docs/template-setup.md`, so the template carries its own instructions, as `context/docs/backend-repo-setup.md` does in the reference.
 
 ---
 
@@ -1537,7 +1537,7 @@ For each finding, provide:
 
 ## Step 7 — Write the root `README.md`
 
-Keep it short in the template. Each project rewrites it, and in many projects it's part of the deliverables.
+Keep it short in the template. Each project rewrites it, and in the case study it's a graded deliverable.
 
 ```markdown
 # <Project Name>
@@ -1608,42 +1608,230 @@ spring-boot-template/
 
 # Part 3 — Start a project from the template
 
-These steps work for any project. Where a step depends on the project, it says what to look for in the project's brief.
+The steps below use the Dream Games case study. For any other project, swap in its brief and starter.
 
 ## Step 9 — Create the project repo
 
-1. On the template repo page on github.com, click **Use this template → Create a new repository**. Give it the project's name and make it **Private**.
+1. On the template repo page on github.com, click **Use this template → Create a new repository**. Name it `spring-boot-world-cup` and make it **Private**.
 2. Clone it:
 
 ```bash
 cd ~/dev
-git clone https://github.com/<your-user>/<project-name>.git
-cd <project-name>
+git clone https://github.com/<your-user>/spring-boot-world-cup.git
+cd spring-boot-world-cup
 ```
 
-## Step 10 — Bring in the project's own files
+## Step 10 — Lay the case-study starter over the template
 
-**Put the brief in the repo.** Copy the project's specification (PDF, Markdown, anything Claude can read) to `context/docs/`, e.g. `context/docs/brief.pdf`. Every prompt in Step 11 reads it.
+The brief says to *"perform all your tasks within the provided Docker project"*, so the starter's files win wherever they overlap. Do the steps below by hand, in Finder or your IDE.
 
-**Set the project identity in `pom.xml`.** Replace the identity lines that Initializr wrote, right below `<parent>…</parent>`:
+Unzip the starter **outside** the repo first, e.g. to `~/Downloads/backend-engineering-case-study/`. Don't bring these into the repo:
+
+- `__MACOSX/` and `.DS_Store`: macOS zip clutter
+- the starter's `pom.xml`: you keep the template's pom (below)
+- the starter's `.gitignore`: the template's already covers it
+- the starter's `README.md`: you write the README as a deliverable in the last phase
+
+### 10a. Delete the template's sample code
+
+In the repo, delete these two folders and everything in them:
+
+- `src/main/java/com/example/`
+- `src/test/java/com/example/`
+
+### 10b. Add the starter's files
+
+Create each file at its repo path, with exactly the content shown. The middle column says where it comes from in the starter.
+
+| Repo path | From the starter |
+| --- | --- |
+| `Dockerfile` | `Dockerfile` |
+| `docker-compose.yml` | `docker-compose.yml` |
+| `mysql-db-dump.sql` | `mysql-db-dump.sql` |
+| `src/main/resources/application.properties` | same path (replaces the template's) |
+| `src/main/java/com/dreamgames/backendengineeringcasestudy/BackendEngineeringCaseStudyApplication.java` | same path |
+| `src/main/java/com/dreamgames/backendengineeringcasestudy/controller/StatusController.java` | same path. **Copy the file itself, don't paste.** |
+| `src/test/java/com/dreamgames/backendengineeringcasestudy/BackendEngineeringCaseStudyApplicationTests.java` | same path |
+
+You'll need to create the folders `com/dreamgames/backendengineeringcasestudy/` (and `controller/` inside it) under both `src/main/java/` and `src/test/java/`.
+
+#### `Dockerfile` (repo root)
+
+```dockerfile
+FROM maven:3.8.8-eclipse-temurin-17 AS Builder
+WORKDIR /app
+COPY pom.xml .
+COPY src ./src
+RUN mvn clean package
+
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY --from=Builder /app/target/*.jar /app/application.jar
+CMD ["java", "-jar", "application.jar"]
+```
+
+#### `docker-compose.yml` (repo root)
+
+```yaml
+version: '3.9'
+
+services:
+  app:
+    image: backend-engineering-case-study:1.0
+    container_name: backend-engineering-case-study
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - '8080:8080'
+    networks:
+      - 'local-network'
+
+  mysqldb:
+    image: mysql:8.0.28-oracle
+    container_name: case-mysqldb
+    restart: always
+    environment:
+      MYSQL_DATABASE: 'mysql-db'
+      MYSQL_USER: 'user'
+      MYSQL_PASSWORD: 'password'
+      MYSQL_ROOT_PASSWORD: 'password'
+    networks:
+      - 'local-network'
+    ports:
+      - '3306:3306'
+    volumes:
+      - case-mysql-data:/var/lib/case-mysqldb
+      - ./mysql-db-dump.sql:/docker-entrypoint-initdb.d/mysql-db-dump.sql:ro
+
+volumes:
+  case-mysql-data:
+
+networks:
+  local-network:
+    driver: bridge
+```
+
+#### `mysql-db-dump.sql` (repo root)
+
+```sql
+CREATE TABLE if not exists example_table (
+    id INT PRIMARY KEY,
+    name VARCHAR(255)
+);
+
+INSERT INTO `example_table` (`id`, `name`) VALUES (1, 'example-1'), (2, 'example-2');
+```
+
+#### `src/main/resources/application.properties`
+
+The starter's file is **empty**. Open the template's `application.properties` and delete everything in it, so it matches.
+
+#### `src/main/java/com/dreamgames/backendengineeringcasestudy/BackendEngineeringCaseStudyApplication.java`
+
+```java
+package com.dreamgames.backendengineeringcasestudy;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class BackendEngineeringCaseStudyApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(BackendEngineeringCaseStudyApplication.class, args);
+
+        System.out.println("**********************************************************************");
+        System.out.println("************* Server is started. Listening port 8080 ... *************");
+        System.out.println("**********************************************************************");
+    }
+}
+```
+
+#### `src/main/java/com/dreamgames/backendengineeringcasestudy/controller/StatusController.java`
+
+The brief says this class must not be modified. **Copy the file from the starter in Finder** (drag it, or ⌥-drag to copy) rather than pasting its text: an IDE can reformat pasted code or change line endings, and the file must stay byte-for-byte the same. For reference, its content is:
+
+```java
+package com.dreamgames.backendengineeringcasestudy.controller;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+// It is implemented to check server status. Don't modify this class.
+
+@RestController
+public class StatusController {
+
+    @GetMapping("/status")
+    public String status() {
+        return "Server is up!";
+    }
+}
+```
+
+#### `src/test/java/com/dreamgames/backendengineeringcasestudy/BackendEngineeringCaseStudyApplicationTests.java`
+
+```java
+package com.dreamgames.backendengineeringcasestudy;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest
+class BackendEngineeringCaseStudyApplicationTests {
+
+    @Test
+    void contextLoads() {
+    }
+
+}
+```
+
+### 10c. Add the brief
+
+Copy `project-context.pdf` into the repo's `context/docs/` folder and rename it to **`case-study.pdf`**. Step 11's prompts read it from there.
+
+### 10d. Check the result
+
+The new and changed parts of the repo should now look like this:
+
+```text
+spring-boot-world-cup/
+├── Dockerfile                    ← new
+├── docker-compose.yml            ← new
+├── mysql-db-dump.sql             ← new
+├── context/docs/case-study.pdf   ← new
+└── src/
+    ├── main/
+    │   ├── java/com/dreamgames/backendengineeringcasestudy/
+    │   │   ├── BackendEngineeringCaseStudyApplication.java
+    │   │   └── controller/StatusController.java
+    │   └── resources/application.properties   ← now empty
+    └── test/java/com/dreamgames/backendengineeringcasestudy/
+        └── BackendEngineeringCaseStudyApplicationTests.java
+```
+
+`src/main/java/com/example/` and `src/test/java/com/example/` should be gone.
+
+### 10e. Update `pom.xml`
+
+Keep the template's `pom.xml`, so the Spotless, Checkstyle and Failsafe blocks stay. Only the project identity comes from the starter. In `pom.xml`, replace the project identity lines that Initializr wrote (right below `<parent>…</parent>`) with the starter's:
 
 ```xml
-<groupId><your.group></groupId>
-<artifactId><project-artifact></artifactId>
+<groupId>com.dreamgames</groupId>
+<artifactId>backendengineeringcasestudy</artifactId>
 <version>0.0.1-SNAPSHOT</version>
-<name><Project Name></name>
-<description><One-line description></description>
+<name>Backend Engineering Case Study</name>
+<description>Backend Engineering Case Study</description>
 ```
 
-Rename the base package to match: move `src/main/java/com/example/template` and `src/test/java/com/example/template` to your package, and rename `TemplateApplication` to a name that fits the project.
+In `<properties>`, `<java.version>17</java.version>` stays as it is. Leave the `<parent>` Spring Boot version as Initializr set it for now. Phase 01 decides it (Step 12, item 1).
 
-**If the project comes with a starter project** (a provided Maven project, Dockerfile, Compose file or schema), lay it over the template. Unzip it **outside** the repo first, so stray files such as `__MACOSX/` and `.DS_Store` don't come in.
+### 10f. Protect `StatusController` from the formatter
 
-- The starter's files win wherever they overlap: its `Dockerfile`, `docker-compose.yml`, schema files, `application.properties` and source code replace the template's.
-- Delete the template's sample package before copying the starter's `src/` in.
-- **`pom.xml`: keep the template's file** so the Spotless, Checkstyle and Failsafe blocks stay. Take the identity (above), the Java version and the dependencies from the starter's pom.
-
-**Protect any file the brief marks "do not modify".** Exclude it from Spotless so `spotless:apply` never reformats it. In `pom.xml`, in the `spotless-maven-plugin` block from Step 3a, replace the line `<!-- Projects add <excludes> here for files they must not touch -->` so that `<java>` reads:
+`StatusController.java` says *"Don't modify this class."* Exclude it from Spotless so `spotless:apply` never reformats it. In `pom.xml`, in the `spotless-maven-plugin` block from Step 3a, replace the line `<!-- Projects add <excludes> here for files they must not touch -->` so that `<java>` reads:
 
 ```xml
 <java>
@@ -1653,27 +1841,20 @@ Rename the base package to match: move `src/main/java/com/example/template` and 
   <removeUnusedImports/>
   <formatAnnotations/>
   <excludes>
-    <exclude>src/main/java/<your/package/path>/<ProtectedFile>.java</exclude>
+    <exclude>src/main/java/com/dreamgames/backendengineeringcasestudy/controller/StatusController.java</exclude>
   </excludes>
 </java>
 ```
 
-If the same file breaks a Checkstyle rule, add it to `config/checkstyle/suppressions.xml` inside `<suppressions>`:
+### 10g. Build and commit
 
-```xml
-<suppress files="<ProtectedFile>\.java" checks=".*"/>
-```
-
-Then build and commit:
+Run `./mvnw spotless:apply && ./mvnw verify`. Spotless reformats the starter's other two Java files, which is fine: only `StatusController` must stay untouched. Checkstyle **will fail** on the starter's `System.out.println` banner in `BackendEngineeringCaseStudyApplication`. Leave it failing and commit anyway: settling it is Phase 01's job (item 4 in Step 12).
 
 ```bash
-./mvnw spotless:apply && ./mvnw verify
 git add -A
-git commit -m "chore: add project files"
+git commit -m "chore: add case-study starter project"
 git push
 ```
-
-If `verify` fails on code that came with a starter, you can commit anyway and make fixing it part of Phase 01 (Step 12).
 
 ## Step 11 — Fill the context files with Claude Code
 
@@ -1681,61 +1862,71 @@ Run these as separate prompts in Claude Code, and review each file before moving
 
 **1. `project-overview.md`**
 
-> Read `context/docs/<brief file>` and fill `context/project-overview.md` using the section skeleton already in it. Copy every number, limit and rule from the brief exactly. Under Deliverables, list everything the brief says must be submitted and in what form. Under Open Questions, list everything the brief leaves undecided, each with a recommended answer and status Open. Don't decide them silently, and don't write code.
+> Read `context/docs/case-study.pdf` and fill `context/project-overview.md` using the section skeleton already in it. Copy every number and rule from the PDF exactly (5,000 starting coins, level 1, 25 coins per level, five countries, level ≥ 20 and 1,000 coins to enter, 00:00–20:00 UTC, groups of five with one user per country, 10,000 / 5,000 rewards, real-time leaderboards). Under Deliverables, list the submission requirements: `mysql-db-dump.sql`, Docker images and init scripts for any extra data source, `readme.md` with design choices, Postman collection, unit tests. Under Open Questions, list everything the PDF leaves undecided, each with a recommended answer and status Open. Don't decide them silently, and don't write code.
 
 **2. `api-contract.md`**
 
-> From `context/project-overview.md`, fill `context/api-contract.md`. Map every request or operation in the brief to one REST endpoint, with the method, path, request and response records with field types, and the error codes it can return. Define one error shape. List any endpoint that comes with the project's starter code unchanged. Mark any path choice that depends on an Open Question.
+> From `context/project-overview.md`, fill `context/api-contract.md`. Map each of the 7 requests in the brief (CreateUser, UpdateLevel, EnterTournament, ClaimReward, GetGroupRank, GetGroupLeaderboard, GetCountryLeaderboard) to one REST endpoint, with the method, path, request and response records with field types, and the error codes it can return. Define one error shape. Leave `/status` from the starter as it is and list it. Mark any path choice that depends on an Open Question.
 
 **3. `coding-standards.md` and `CLAUDE.md`**
 
-> Fill `## Stack` in `context/coding-standards.md` and the placeholders in `CLAUDE.md` for this project. Under `## Project Rules` and in CLAUDE.md's IMPORTANT list, add the brief's hard constraints: files that must not be modified, where the schema must live, how extra data sources must be shipped, and any submission format. Leave versions marked "decided in Phase 01".
+> Fill `## Stack` in `context/coding-standards.md` and the placeholders in `CLAUDE.md` for this project. Under `## Project Rules` and in CLAUDE.md's IMPORTANT list, add: `StatusController` is never modified, moved or reformatted; every table is created in `mysql-db-dump.sql`; any extra data source gets a container in `docker-compose.yml` and its init script in the repo. Leave versions marked "decided in Phase 01".
 
 **4. `todo.md`**
 
-> Break the project into ordered phases in `context/todo.md`, keeping the existing format and Phase 01. Each phase is one focused branch that ends with `./mvnw verify` passing. Order phases so each builds only on earlier ones: scaffold, then persistence, then the error shape, then features in dependency order, then load and concurrency tests, then docs and deliverables last. Don't write specs yet.
+> Break the project into ordered phases in `context/todo.md`, keeping the existing format and Phase 01. Each phase is one focused branch that ends with `./mvnw verify` passing. Put user progress before the tournament, the tournament lifecycle before matchmaking, and the README and Postman collection last. Don't write specs yet.
 
 Then commit (`docs: add project context`) and run `/todo current`.
 
-### What a phase list usually looks like
+### A starting point for `todo.md`
 
-A generic shape to compare against Claude's breakdown:
+A suggested breakdown to compare against Claude's. Adjust it freely.
 
 ```markdown
-- [ ] **Phase 01 — Repo & Scaffold**: Versions, pom, Docker files, package layout, Clock/RandomGenerator beans.
-- [ ] **Phase 02 — Persistence & Schema**: Database wiring, first tables, ddl-auto validate.
+- [ ] **Phase 01 — Repo & Scaffold**: Versions, pom, Dockerfile, package layout, Clock/RandomGenerator beans.
+- [ ] **Phase 02 — Persistence & Schema**: JPA + MySQL wiring, users table in the dump, ddl-auto validate.
 - [ ] **Phase 03 — Error Shape & Validation**: One error shape, @RestControllerAdvice, typed exceptions.
-- [ ] **Phase 04 — <First feature>**: <The feature everything else depends on>.
-- [ ] **Phase 05 — <Next feature>**: <…>.
-- [ ] **Phase NN — Load & Concurrency Tests**: Invariants under parallel requests.
-- [ ] **Phase NN — Docs & Deliverables**: README, API collection, final Docker check.
+- [ ] **Phase 04 — Create User**: 5,000 coins, level 1, random country; returns id, level, coins, country.
+- [ ] **Phase 05 — Update Level**: Atomic +1 level and +25 coins under concurrent requests.
+- [ ] **Phase 06 — Tournament Lifecycle**: Daily 00:00–20:00 UTC window, tournament rows, scheduler.
+- [ ] **Phase 07 — Enter Tournament**: Eligibility, 1,000-coin fee, one-per-country group matching.
+- [ ] **Phase 08 — Tournament Scoring**: Level-ups add 1 score once the user's group has started.
+- [ ] **Phase 09 — Group Leaderboard**: Real-time group ranking; EnterTournament returns it.
+- [ ] **Phase 10 — Country Leaderboard**: Real-time per-tournament country totals.
+- [ ] **Phase 11 — Group Rank**: A user's rank in any tournament, past ones included.
+- [ ] **Phase 12 — Claim Reward**: 10,000 / 5,000 coins after the end; blocks re-entry until claimed.
+- [ ] **Phase 13 — Load & Concurrency Tests**: Parallel entry, level-up and claim invariants under load.
+- [ ] **Phase 14 — Docs & Postman**: README design choices, Postman collection, final docker check.
 ```
 
-### Open Questions worth looking for
+If you add Redis for the leaderboards, it fits as its own phase before Phase 09, with the container and init script in `docker-compose.yml`.
 
-Briefs often leave these undecided. Check that `## Open Questions` covers the ones that apply:
+### Seeds for Open Questions
 
-- **Missing fields.** A response or screen shows data that no request ever supplies.
-- **Ties.** How to order equal scores, ranks or timestamps.
-- **Time boundaries.** Whether a window's start and end are inclusive, and which time zone they use.
-- **Partial states.** What happens to something that never completes (a group never fills, a payment never confirms): refund, expire or keep?
-- **Rule scope.** Whether a restriction applies to everyone or only to the users it obviously targets.
-- **History.** Whether past data must stay queryable, which decides what is persisted and what can live only in a cache.
-- **Data stores.** Whether an extra store (a cache, a queue) is allowed or needed for performance.
-- **Races.** Which operations can collide under concurrent requests, and what must never happen when they do.
+The brief leaves these undecided. Check that Claude's `## Open Questions` covers them:
+
+- **Username.** The group leaderboard shows a username, but CreateUserRequest returns only id, level, coins and country. Is the username sent by the client, or generated?
+- **Ties.** Who is first when two users have the same score? (E.g. who reached it first, or who entered first.)
+- **Unfilled groups.** A group that never gets five countries by 20:00: does it refund the 1,000 coins? Does it count as a tournament with rewards to claim?
+- **Unclaimed rewards.** Does "can't enter until you claim" apply to users who placed 3rd–5th, who have nothing to claim?
+- **Entry window.** EnterTournament between 20:00 and 00:00 UTC is rejected. With which error?
+- **"Any tournament."** GetGroupRank works for past tournaments too, so final standings must be persisted in MySQL, not only held in a cache.
+- **Scoring start.** Level-ups made after entering but before the group fills don't count.
+- **Leaderboard store.** Spec allows an extra data source "if it helps performance". MySQL only, or Redis sorted sets for the real-time leaderboards, with MySQL as the record?
+- **Matching races.** Two users from the same country entering at the same instant must never land in the same group, and a user is never charged twice.
 
 ## Step 12 — What Phase 01 should settle
 
 `/todo spec` writes Phase 01. Make sure its Open Questions cover these, because every later phase builds on them:
 
-1. **Java and Spring Boot versions.** The template's, or a starter's if the project came with one. If they differ, choose one and record why. If you change Java, change the Dockerfile base images with it.
-2. **`pom.xml` dependencies.** What the project needs now: e.g. `spring-boot-starter-data-jpa`, the database driver, `testcontainers` for integration tests.
-3. **Tests during the Docker build.** If the Dockerfile runs `mvn package`, it runs the unit tests. Once the app needs a database, a context-loading test fails inside the image build. Either keep unit tests database-free and move context tests to `*IT` (which `package` skips), or add `-DskipTests` to the Dockerfile.
-4. **Starter code that breaks the template's rules.** Fix it, or suppress it in Checkstyle and exclude it from Spotless if it must not change.
-5. **Package layout.** Package by feature under the base package (`<feature>/`, `common/`, `config/`). Files marked "do not modify" stay where they are.
-6. **Schema source.** One place owns the schema: a SQL file the brief requires, or a migration tool such as Flyway. Hibernate runs with `ddl-auto=validate`.
-7. **Docker Compose wiring.** The database has a healthcheck, the app has `depends_on: condition: service_healthy` and `SPRING_DATASOURCE_*` environment variables, and every extra data store has its container and init script.
-8. **`Clock` and `RandomGenerator` beans** in `config/`, in UTC, so time windows and random choices are testable from the first phase that uses them.
+1. **Spring Boot version.** Java 17 is already decided: it matches the template, your JDK and the starter's Dockerfile images (`maven:3.8.8-eclipse-temurin-17`, `eclipse-temurin:17-jre`), so those images stay. What's open is Spring Boot. The starter pins 3.2.1, whose open-source support ended at the end of 2024. The template has whatever current version Initializr gave it in Step 1. Choose one: keep 3.2.1 (closest to what the graders gave you) or use the template's version (supported, but some APIs differ). Record the choice.
+2. **The merged `pom.xml`.** The template plugins plus the starter's identity, and the dependencies the project needs now (`data-jpa`, `mysql-connector-j`, `validation`, `testcontainers` for tests).
+3. **Tests during the Docker build.** The Dockerfile runs `mvn clean package`, which runs the tests. Once the context needs MySQL, `contextLoads` fails inside the image build. Decide: keep unit tests DB-free and make context tests integration tests (`*IT`, which `package` skips), or add `-DskipTests` to the Dockerfile.
+4. **The starter's banner.** `BackendEngineeringCaseStudyApplication` prints with `System.out`. Either suppress Checkstyle for that file in `suppressions.xml` or switch the banner to a logger. Only `StatusController` is marked "don't modify", so this is your call.
+5. **Package layout.** Package by feature under `com.dreamgames.backendengineeringcasestudy` (`user/`, `tournament/`, `leaderboard/`, `common/`, `config/`). `controller/StatusController` stays where it is.
+6. **Schema source.** The brief requires the tables in `mysql-db-dump.sql`, so that file *is* the schema. There's no Flyway beside it, and Hibernate runs with `ddl-auto=validate`.
+7. **Docker Compose wiring.** The `app` service has no `depends_on` and no datasource environment yet. Add a MySQL healthcheck, `depends_on: condition: service_healthy`, and `SPRING_DATASOURCE_*` variables. Note that the MySQL volume mounts at `/var/lib/case-mysqldb` instead of `/var/lib/mysql`, so data doesn't survive a container rebuild, and the dump re-runs on every fresh container. That's fine for grading, but know it.
+8. **`Clock` and `RandomGenerator` beans** in `config/`, UTC, so the tournament window and country assignment are testable from the first phase that uses them.
 
 ## Step 13 — The per-phase loop
 
@@ -1757,10 +1948,10 @@ Between phases, as needed:
 - `/cleanup check` — housekeeping report; `/cleanup run` to fix chosen items
 - Ask for the **code-scanner** or **refactor-scanner** agent on a package before a big phase
 - `/feature load <inline description>` or a spec in `context/fixes/` for a fix outside the phase list
-- `/research <name>` with `context/research/<name>.md` (e.g. "cache vs database for a hot read path") to produce a design note in `context/docs/` before speccing a phase
+- `/research <name>` with `context/research/<name>.md` (e.g. "Redis sorted sets vs MySQL for real-time leaderboards") to produce a design note in `context/docs/` before speccing a phase
 
 **How a Spring phase proves it works** (`ai-interaction.md` § Workflow, step 4):
 
 - `./mvnw spotless:apply && ./mvnw verify`
-- `docker compose up --build`, then `curl` or an API client collection, for the happy path and each documented error
+- `docker compose up --build`, then `curl` or the Postman collection, for the happy path and each documented error
 - For phases with a concurrency invariant, a parallel-request test, and the invariant checked in the database afterwards

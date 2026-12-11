@@ -8,11 +8,11 @@
 		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>com.example</groupId>
-	<artifactId>spring-boot-vibe-template</artifactId>
+	<groupId>com.dreamgames</groupId>
+	<artifactId>backendengineeringcasestudy</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>spring-boot-vibe-template</name>
-	<description/>
+	<name>Backend Engineering Case Study</name>
+	<description>Backend Engineering Case Study</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -74,7 +74,9 @@
 					</palantirJavaFormat>
 					<removeUnusedImports/>
 					<formatAnnotations/>
-					<!-- Projects add <excludes> here for files they must not touch -->
+					<excludes>
+						<exclude>src/main/java/com/dreamgames/backendengineeringcasestudy/controller/StatusController.java</exclude>
+					</excludes>
 					</java>
 				</configuration>
 				<executions>
