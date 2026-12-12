@@ -120,47 +120,115 @@ curl -s -X POST localhost:8080/api/v1/users/1/level-ups
 
 ## Phase 07 — Enter Tournament & Matchmaking
 
-### Preparing users
+Run this on a fresh stack (`docker compose down`, then `docker compose up --build -d`) and before 20:00 UTC (23:00 Turkey time). The commands work in bash and zsh, and need `jq`. Run the blocks in order, in one terminal: later blocks use the variables and helpers from earlier ones.
 
-Countries are random, so create more users than you need and keep one per country:
+### 1. Create users and pick who plays
+
+Countries are random, so create 20 users and save each id with its country:
 
 ```bash
 for i in $(seq 20); do
   curl -s -X POST localhost:8080/api/v1/users \
     -H 'Content-Type: application/json' -d "{\"username\":\"player_$i\"}" \
     | jq -r '"\(.id) \(.country)"'
-done | sort -k2 -u
+done > users.txt
+
+# the n-th user (default 1st) of a country
+id_of() { awk -v c="$1" -v n="${2:-1}" '$2 == c && ++k == n { print $1 }' users.txt; }
+# the most common country: with 20 users it has at least 4
+SP=$(awk '{ print $2 }' users.txt | sort | uniq -c | sort -rn | awk 'NR == 1 { print $2 }')
+A=$(id_of "$SP" 1); S1=$(id_of "$SP" 2); S2=$(id_of "$SP" 3)
+# the first user of each of the other four countries
+others() { for c in TURKEY UNITED_STATES UNITED_KINGDOM FRANCE GERMANY; do [ "$c" != "$SP" ] && id_of "$c"; done; }
+echo "$SP: A=$A S1=$S1 S2=$S2 | others: $(others | tr '\n' ' ')"
 ```
 
-This prints one id per country. If a country is missing, run it again with other usernames.
+`others` must print four ids. If it prints fewer, a country is missing: run `docker compose down`, start again, and repeat.
 
-Bring a user to level 20 (19 level-ups):
+Two helpers for the rest of the section:
 
 ```bash
-for i in $(seq 19); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/1/level-ups; done
+enter() { curl -s -w '  HTTP %{http_code}\n' -X POST localhost:8080/api/v1/users/$1/tournament-entries; }
+# there's no "get user" endpoint: a level-up returns the coins (+25 per call)
+coins() { curl -s -X POST localhost:8080/api/v1/users/$1/level-ups | jq .coins; }
 ```
 
-### Entering
+### 2. Below level 20
+
+Every user starts at level 1:
 
 ```bash
-curl -s -X POST localhost:8080/api/v1/users/1/tournament-entries
+enter $A
+coins $A
+```
+
+Expect **422** `LEVEL_TOO_LOW`, then **5025**: 5,000 untouched, plus the check's own +25.
+
+### 3. Bring seven users to level 20
+
+19 level-ups each:
+
+```bash
+for id in $A $S1 $S2 $(others); do
+  for i in $(seq 19); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/$id/level-ups; done
+done
+```
+
+Each now has 5,000 + 19 × 25 = 5,475 coins. `$A` has 5,500 and is at level 21, from step 2's check.
+
+### 4. Enter
+
+```bash
+enter $A                                   # opens a group
+coins $A                                   # fee taken
+enter $A                                   # second entry
+coins $A                                   # no second fee
+enter $S1                                  # same country as $A
+for id in $(others); do enter $id; done    # the other four countries
+```
+
+| Step | Expect |
+| --- | --- |
+| `enter $A` | **201** `{tournamentId, groupId, startedAt:null, entries:[{userId, username:"player_…", country, score:0}]}` |
+| `coins $A` | **4525**: 5,500 − 1,000 + 25 |
+| `enter $A` again | **409** `ALREADY_ENTERED` |
+| `coins $A` again | **4550**: only the check's +25, no second fee |
+| `enter $S1` | **201**, a **different** `groupId`: `$A`'s group is still waiting, but already has their country |
+| The four others | **201**, all in `$A`'s `groupId`, with 2, 3, 4 and 5 entries. `startedAt` stays `null` until the last one, which has it set and lists 5 countries in join order. |
+
+Note the `tournamentId` and `groupId`: the next phases use them.
+
+### 5. Errors
+
+```bash
+enter 999999
+enter 0; enter -1; enter abc
+curl -s -w '  HTTP %{http_code}\n' localhost:8080/api/v1/users/$A/tournament-entries   # GET
 ```
 
 | Input | Expect |
 | --- | --- |
-| A user at level 20 or higher | **201** `{tournamentId, groupId, startedAt:null, entries:[{userId, username, country, score:0}]}`, and the user has 1,000 fewer coins |
-| The same user again | **409** `ALREADY_ENTERED`, and no coins taken |
-| A user below level 20 | **422** `LEVEL_TOO_LOW`, and no coins taken |
 | `999999` | **404** `USER_NOT_FOUND` |
-| 5 users from 5 different countries | All in one `groupId`. `startedAt` is set when the fifth joins. |
-| 2 users from the same country | Different `groupId`s |
+| `0`, `-1` or `abc` | **400** `VALIDATION_FAILED`, `fieldErrors[0].field = "userId"` |
+| `GET` instead of `POST` | **405** `METHOD_NOT_ALLOWED` |
 
-Note the `tournamentId` and `groupId`: the next phases use them.
+### 6. Parallel entries take the fee once
 
-Two errors are hard to trigger by hand, so the automated tests cover them:
+`$S2` is at level 20 and hasn't entered yet:
 
-- `INSUFFICIENT_COINS`: a user can't drop below 1,000 coins without playing several tournaments.
-- `TOURNAMENT_NOT_ACTIVE`: only happens after 20:00 UTC (see [Time](#time)).
+```bash
+seq 10 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' \
+  -X POST localhost:8080/api/v1/users/$S2/tournament-entries | sort | uniq -c
+coins $S2
+```
+
+Expect **1 × 201** and **9 × 409**, then **4500**: 5,475 − 1,000 + 25, the fee taken exactly once.
+
+### Not checked by hand
+
+- `INSUFFICIENT_COINS`: a user can't drop below 1,000 coins without playing several tournaments. The automated tests cover it.
+- `TOURNAMENT_NOT_ACTIVE`: only happens after 20:00 UTC (see [Time](#time)). The automated tests cover it.
+- `UNCLAIMED_REWARD`: arrives with Phase 13.
 
 ## Phase 08 — Tournament Scoring
 

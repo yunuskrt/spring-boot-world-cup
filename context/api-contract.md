@@ -51,8 +51,8 @@ Every error response, for every endpoint except `/status`, has this one body:
 | `METHOD_NOT_ALLOWED` | 405 | The path exists but not with this method |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | A request body is sent with a `Content-Type` other than `application/json` |
 | `USERNAME_TAKEN` | 409 | Another user already has this username, regardless of case |
-| `TOURNAMENT_NOT_ACTIVE` | 409 | Entry attempted outside 00:00–20:00 UTC **⚠️ OQ 5** |
-| `ALREADY_ENTERED` | 409 | The user is already in a group of the current tournament **⚠️ OQ 12** |
+| `TOURNAMENT_NOT_ACTIVE` | 409 | Entry attempted outside 00:00–20:00 UTC |
+| `ALREADY_ENTERED` | 409 | The user is already in a group of the current tournament |
 | `UNCLAIMED_REWARD` | 409 | The user has an unclaimed reward from their last tournament (T8) **⚠️ OQ 4** |
 | `TOURNAMENT_NOT_ENDED` | 409 | A reward is claimed before its tournament ends (T7) |
 | `NO_REWARD_TO_CLAIM` | 409 | The user's last tournament earned no reward (placed 3rd–5th, group never started, or never entered) **⚠️ OQ 3, 4** |
@@ -98,7 +98,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   1. `USER_NOT_FOUND`
   2. `TOURNAMENT_NOT_ACTIVE`
   3. `ALREADY_ENTERED`
-  4. `UNCLAIMED_REWARD`
+  4. `UNCLAIMED_REWARD` (added with Phase 13; until then entry goes straight to check 5)
   5. `LEVEL_TOO_LOW`
   6. `INSUFFICIENT_COINS`
 - On success:

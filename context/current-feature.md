@@ -27,3 +27,4 @@ Not Started
 - Phase 05 — Update Level: atomic +1 level/+25 coins, parallel-safe
 - Phase 06 — Tournament Lifecycle: daily UTC window, race-safe day rows
 - Phase 07a — Groups & Matchmaking: country lock rows, race-safe joins
+- Phase 07b — Enter Tournament: user lock, fee once, 201 group leaderboard

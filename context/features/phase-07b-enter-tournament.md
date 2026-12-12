@@ -2,7 +2,7 @@
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
@@ -102,7 +102,7 @@ The invariants: one entry per user per tournament, and the fee taken exactly onc
 - **The user row is locked first** (`SELECT … FOR UPDATE`, Open Question 1). A user's parallel entries then run one after another. The second one sees the first's participation and gets `ALREADY_ENTERED` before any coins move.
 - **The checks read the locked row**, so they follow the contract's order with one consistent view: level and coins can't change underneath them.
 - **The fee** is `coins = coins - 1000 WHERE coins >= 1000`, under the lock. The condition guards the `CHECK (coins >= 0)` even if a future change drops the lock.
-- **Lock order:** user row → country row → group row → participation insert. Level-ups (Phase 05) lock only the user row, so they can't form a cycle with an entry.
+- **Lock order:** user row → country row → `NEW_GROUP` row (only when opening a group, Phase 07a) → group row → participation insert. Level-ups (Phase 05) lock only the user row, so they can't form a cycle with an entry.
 - **Read committed**, as in Phase 07a: the already-entered read comes after the user lock and sees every committed entry.
 - **Safety nets:** `uk_participations_tournament_user` rejects a second entry even if the lock were bypassed. `chk_users_coins` rejects a negative balance.
 - **Proof:** the two concurrency tests in `EnterTournamentIT`.
@@ -116,21 +116,24 @@ To settle before `/feature load`, in English and Turkish via `AskUserQuestion`.
      - (a) Lock the user row first, then run the checks in the contract's order, then charge with `coins = coins - 1000 WHERE coins >= 1000`.
      - (b) No user lock: charge with the conditional update, and let the (tournament, user) unique key reject a second entry. The error code is then worked out after the fact.
    - **Recommended:** (a). The contract fixes the check order (`ALREADY_ENTERED` before `LEVEL_TOO_LOW` before `INSUFFICIENT_COINS`), and only one consistent view of the user can honour it. The lock also stops a second entry before it reaches matchmaking. With (b), a parallel duplicate could take a group slot and then roll back, and a user both already entered and short of coins could get the wrong error.
-   - **Status:** Open
+   - **Decided: (a).** Lock the user row first, check in the contract's order, then charge conditionally.
+   - **Status:** Decided
 
 2. **Entering the same tournament twice** (project Open Question 12).
    - **Options:**
      - (a) **409** `ALREADY_ENTERED`, no fee, nothing changes.
      - (b) Idempotent: **200** with the group the user is already in.
    - **Recommended:** (a). It is what the contract says. A client can't mistake a second tap for a new entry, and the group is still readable through endpoint 6.
-   - **Status:** Open
+   - **Decided: (a).** **409** `ALREADY_ENTERED`, no fee, nothing changes.
+   - **Status:** Decided
 
 3. **What the response holds before Phase 09** (project Open Question 14, for the entry).
    - **Options:**
      - (a) The contract's `GroupLeaderboardResponse` now: `tournamentId`, `groupId`, `startedAt`, and members ordered by score, then join order. Every score is 0 until Phase 08, and Phase 09 swaps in the tie rule.
      - (b) A smaller entry response now (`tournamentId`, `groupId`), with the leaderboard shape added in Phase 09.
    - **Recommended:** (a). The contract changes once, not twice, and Phase 09 only changes the ordering. The ids let the client call endpoints 5 and 6 later.
-   - **Status:** Open
+   - **Decided: (a).** The full `GroupLeaderboardResponse` now; Phase 09 swaps in the tie rule.
+   - **Status:** Decided
 
 ## Out of Scope
 
@@ -156,5 +159,12 @@ To settle before `/feature load`, in English and Turkish via `AskUserQuestion`.
   - `./mvnw spotless:apply && ./mvnw verify` passes.
   - With the stack up, the Phase 07 checks in `context/docs/manual-api-testing.md`, including the 10-parallel-entries check from its Phase 14 table. Then stop the stack.
   - `git diff --exit-code main -- src/main/java/com/dreamgames/backendengineeringcasestudy/controller/StatusController.java`: no change.
+
+- **Deviations recorded during implementation**
+  - The 422 codes use `HttpStatus.UNPROCESSABLE_CONTENT`, Spring 7's name for 422 (RFC 9110). `UNPROCESSABLE_ENTITY` is deprecated there. The status on the wire is the same.
+  - Review: the country lock is held to commit, so the work after `join` is cut back.
+    - `chargeFee` runs before `join` (steps 4 and 5 swap). The user row is already locked, and a failed join still rolls the fee back.
+    - `register` returns the group id. `TournamentEntryService` builds the response after commit, through the new `leaderboard/GroupLeaderboardService.leaderboardOf(groupId)` (`readOnly`, so `startedAt` and the entries come from one snapshot). Phase 09's group leaderboard endpoint can reuse it.
+    - The response is now the group as committed just after this entry, so it may also show members who joined in between.
 
 ## History

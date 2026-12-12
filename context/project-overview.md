@@ -185,7 +185,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 5. **Entering outside the tournament window.** The brief doesn't say what EnterTournament does between 20:00 and 00:00 UTC.
    - **Recommended:** Reject with a typed error (e.g. `TOURNAMENT_NOT_ACTIVE`, HTTP 409). Entry is allowed until just before 20:00 UTC, even though a late group may not fill (see 3).
    - **Window decided (Phase 06):** half-open, [00:00, 20:00) UTC: open at exactly 00:00:00, closed at exactly 20:00:00.
-   - **Status:** Open (the `TOURNAMENT_NOT_ACTIVE` error is decided in Phase 07)
+   - **Decided (Phase 07b):** as recommended. Outside the window, entry gets `TOURNAMENT_NOT_ACTIVE` (409). The window is checked once, before the entry transaction.
+   - **Status:** Decided
 
 6. **"Any tournament" in GetGroupRank.** Rank must be available for past tournaments.
    - **Recommended:** Keep every participation and its final score in MySQL for good. A past tournament's rank is computed from MySQL, or stored once when the tournament closes. A cache is never the only copy.
@@ -219,11 +220,13 @@ Each question lists what the brief leaves undecided and a recommended answer. No
       - Level-ups (Phase 05): one atomic `UPDATE … SET level = level + 1, coins = coins + 25`, then a read-back in the same transaction.
       - Tournament rows (Phase 06): insert-if-absent on the unique date (`INSERT … ON DUPLICATE KEY UPDATE`).
       - Matchmaking (Phase 07a): a per-country lock row, then the oldest open group without that country; unique (group, country) and (tournament, user) keys as the safety net.
-    - **Status:** Open (entry fee, matchmaking and claims are decided in Phases 07 and 13)
+      - Entry fee (Phase 07b): user row lock, then `coins = coins - 1000 WHERE coins >= 1000`.
+    - **Status:** Open (claims are decided in Phase 13)
 
 12. **Entering the same tournament twice.**
     - **Recommended:** A user can be in at most one group per tournament, enforced with a unique key. A second entry is rejected with a typed error (e.g. `ALREADY_ENTERED`, HTTP 409) and no fee is taken.
-    - **Status:** Open
+    - **Decided (Phase 07b):** as recommended. The user row is locked first, so parallel duplicates also get `ALREADY_ENTERED`; `uk_participations_tournament_user` is the safety net.
+    - **Status:** Decided
 
 13. **How a tournament is created.** "A new one starts automatically the next day" (T1), but not how.
     - **Recommended:** Derive the current tournament from the UTC date via the injected `Clock`. The tournament row is created on demand (insert-if-absent on a unique date column). No scheduler is needed to open it, which avoids races at midnight. A scheduled job may still settle the tournament that just closed (see 3).

@@ -9,6 +9,10 @@ public enum ErrorCode {
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content type must be application/json."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "No user exists with this id."),
     USERNAME_TAKEN(HttpStatus.CONFLICT, "This username is already taken."),
+    TOURNAMENT_NOT_ACTIVE(HttpStatus.CONFLICT, "No tournament is running. Entry is open from 00:00 to 20:00 UTC."),
+    ALREADY_ENTERED(HttpStatus.CONFLICT, "You have already entered today's tournament."),
+    LEVEL_TOO_LOW(HttpStatus.UNPROCESSABLE_CONTENT, "Entering a tournament requires level 20."),
+    INSUFFICIENT_COINS(HttpStatus.UNPROCESSABLE_CONTENT, "Entering a tournament costs 1000 coins."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
 
     private final HttpStatus status;

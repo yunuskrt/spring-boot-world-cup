@@ -1,0 +1,104 @@
+package com.dreamgames.backendengineeringcasestudy.tournament.entry;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.dreamgames.backendengineeringcasestudy.common.ErrorCode;
+import com.dreamgames.backendengineeringcasestudy.tournament.TournamentInfo;
+import com.dreamgames.backendengineeringcasestudy.tournament.group.Matchmaker;
+import com.dreamgames.backendengineeringcasestudy.tournament.group.ParticipationRepository;
+import com.dreamgames.backendengineeringcasestudy.user.Country;
+import com.dreamgames.backendengineeringcasestudy.user.User;
+import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.test.util.ReflectionTestUtils;
+
+class EntryRegistrarTest {
+
+    private static final long USER_ID = 42L;
+    private static final long TOURNAMENT_ID = 7L;
+    private static final long GROUP_ID = 3L;
+    private static final TournamentInfo TOURNAMENT = new TournamentInfo(
+            TOURNAMENT_ID,
+            LocalDate.of(2026, 12, 12),
+            Instant.parse("2026-12-12T00:00:00Z"),
+            Instant.parse("2026-12-12T20:00:00Z"));
+
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final ParticipationRepository participationRepository = mock(ParticipationRepository.class);
+    private final Matchmaker matchmaker = mock(Matchmaker.class);
+    private final EntryRegistrar registrar = new EntryRegistrar(userRepository, participationRepository, matchmaker);
+
+    @Test
+    void rejectsASecondEntryBeforeCheckingEligibility() {
+        givenUser(19, 0);
+        when(participationRepository.existsByTournamentIdAndUserId(TOURNAMENT_ID, USER_ID))
+                .thenReturn(true);
+
+        expectRejection(ErrorCode.ALREADY_ENTERED);
+    }
+
+    @Test
+    void rejectsAUserBelowLevelTwenty() {
+        givenUser(19, 5_000);
+
+        expectRejection(ErrorCode.LEVEL_TOO_LOW);
+    }
+
+    @Test
+    void rejectsAUserWithoutTheEntryFee() {
+        givenUser(20, 999);
+
+        expectRejection(ErrorCode.INSUFFICIENT_COINS);
+    }
+
+    @Test
+    void locksTheUserThenChargesThenJoinsAndReturnsTheGroup() {
+        givenUser(20, 1_000);
+        when(userRepository.chargeFee(USER_ID, EntryEligibility.ENTRY_FEE)).thenReturn(1);
+        when(matchmaker.join(TOURNAMENT_ID, USER_ID, Country.FRANCE)).thenReturn(GROUP_ID);
+
+        assertThat(registrar.register(USER_ID, TOURNAMENT)).isEqualTo(GROUP_ID);
+
+        InOrder order = inOrder(userRepository, participationRepository, matchmaker);
+        order.verify(userRepository).findByIdForUpdate(USER_ID);
+        order.verify(participationRepository).existsByTournamentIdAndUserId(TOURNAMENT_ID, USER_ID);
+        order.verify(userRepository).chargeFee(USER_ID, EntryEligibility.ENTRY_FEE);
+        order.verify(matchmaker).join(TOURNAMENT_ID, USER_ID, Country.FRANCE);
+    }
+
+    @Test
+    void failsLoudlyWithoutJoiningWhenTheFeeIsNotCharged() {
+        givenUser(20, 1_000);
+        when(userRepository.chargeFee(USER_ID, EntryEligibility.ENTRY_FEE)).thenReturn(0);
+
+        assertThatThrownBy(() -> registrar.register(USER_ID, TOURNAMENT)).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(matchmaker);
+    }
+
+    private void givenUser(int level, long coins) {
+        User user = new User("player_42", level, coins, Country.FRANCE);
+        ReflectionTestUtils.setField(user, "id", USER_ID);
+        when(userRepository.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+    }
+
+    private void expectRejection(ErrorCode code) {
+        assertThatThrownBy(() -> registrar.register(USER_ID, TOURNAMENT))
+                .isInstanceOf(EntryRejectedException.class)
+                .extracting("errorCode")
+                .isEqualTo(code);
+        verifyNoInteractions(matchmaker);
+        verify(userRepository, never()).chargeFee(anyLong(), anyLong());
+    }
+}
