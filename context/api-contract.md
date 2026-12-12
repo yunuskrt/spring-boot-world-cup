@@ -93,7 +93,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 
 ### 3. Enter tournament — `POST /api/v1/users/{userId}/tournament-entries`
 
-- Enters the **current** tournament, which the server works out from the `Clock` **⚠️ OQ 13**. The client never names a tournament here.
+- Enters the **current** tournament, which the server works out from the `Clock`. The client never names a tournament here.
 - Checks run in this order, stopping at the first failure:
   1. `USER_NOT_FOUND`
   2. `TOURNAMENT_NOT_ACTIVE`
@@ -139,7 +139,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 - It sums the scores of the users in every started group of that tournament **⚠️ OQ 15**.
 - It always lists all five countries, with 0 for a country with no score **⚠️ OQ 15**.
 - The tournament is named by id **⚠️ OQ 14**.
-- A day nobody entered may have no tournament row, which gives `TOURNAMENT_NOT_FOUND` **⚠️ OQ 13**.
+- A day nobody entered may have no tournament row, which gives `TOURNAMENT_NOT_FOUND`.
 
 ### Starter — `GET /status`
 

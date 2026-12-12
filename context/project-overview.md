@@ -184,7 +184,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 5. **Entering outside the tournament window.** The brief doesn't say what EnterTournament does between 20:00 and 00:00 UTC.
    - **Recommended:** Reject with a typed error (e.g. `TOURNAMENT_NOT_ACTIVE`, HTTP 409). Entry is allowed until just before 20:00 UTC, even though a late group may not fill (see 3).
-   - **Status:** Open
+   - **Window decided (Phase 06):** half-open, [00:00, 20:00) UTC: open at exactly 00:00:00, closed at exactly 20:00:00.
+   - **Status:** Open (the `TOURNAMENT_NOT_ACTIVE` error is decided in Phase 07)
 
 6. **"Any tournament" in GetGroupRank.** Rank must be available for past tournaments.
    - **Recommended:** Keep every participation and its final score in MySQL for good. A past tournament's rank is computed from MySQL, or stored once when the tournament closes. A cache is never the only copy.
@@ -215,6 +216,7 @@ Each question lists what the brief leaves undecided and a recommended answer. No
       - Each choice is recorded in its phase spec and proved with a parallel-request test.
     - **Decided so far:**
       - Level-ups (Phase 05): one atomic `UPDATE … SET level = level + 1, coins = coins + 25`, then a read-back in the same transaction.
+      - Tournament rows (Phase 06): insert-if-absent on the unique date (`INSERT … ON DUPLICATE KEY UPDATE`).
     - **Status:** Open (entry fee, matchmaking and claims are decided in Phases 07 and 13)
 
 12. **Entering the same tournament twice.**
@@ -223,7 +225,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 13. **How a tournament is created.** "A new one starts automatically the next day" (T1), but not how.
     - **Recommended:** Derive the current tournament from the UTC date via the injected `Clock`. The tournament row is created on demand (insert-if-absent on a unique date column). No scheduler is needed to open it, which avoids races at midnight. A scheduled job may still settle the tournament that just closed (see 3).
-    - **Status:** Open
+    - **Decided (Phase 06):** as recommended. The first call during the window creates the day's row; outside the window nothing is created. No scheduler.
+    - **Status:** Decided
 
 14. **How requests name a tournament and a group.** GetGroupRank, GetGroupLeaderboard and GetCountryLeaderboard all target "a tournament" or "a tournament group".
     - **Recommended:** Tournaments and groups are named by their server-assigned ids. GetGroupRank takes a user id and a tournament id. The EnterTournament response includes the tournament id and group id so the client can follow up.
