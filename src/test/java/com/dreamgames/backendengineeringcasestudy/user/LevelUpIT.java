@@ -2,6 +2,7 @@ package com.dreamgames.backendengineeringcasestudy.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,11 +24,14 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, DatabaseCleaner.class})
 class LevelUpIT {
 
     private static final int PARALLEL_REQUESTS = 50;
     private static final long TIMEOUT_SECONDS = 30;
+
+    @Autowired
+    private DatabaseCleaner databaseCleaner;
 
     @Autowired
     private RestTestClient restClient;
@@ -39,7 +43,7 @@ class LevelUpIT {
 
     @BeforeEach
     void createUser() {
-        userRepository.deleteAll();
+        databaseCleaner.clean();
         userId = userRepository.save(User.newPlayer("leveller", Country.TURKEY)).getId();
     }
 

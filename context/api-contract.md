@@ -103,7 +103,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   6. `INSUFFICIENT_COINS`
 - On success:
   - the 1,000-coin fee is taken (T2);
-  - the user goes into a group with no one from their country yet (T3) **⚠️ OQ 10**;
+  - the user goes into a group with no one from their country yet (T3): the oldest such group, or a new one;
   - the response is `201` with that group's leaderboard. A group still waiting for players has `startedAt: null`, and every member has score 0.
 - A failed entry takes no coins.
 - The path is user-scoped because the user is the actor **⚠️ OQ 17**. The alternative is `POST /api/v1/tournaments/current/entries` with `userId` in the body.

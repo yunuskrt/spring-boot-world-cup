@@ -205,7 +205,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 10. **Matchmaking order.** The brief says groups form "when five users from different countries are matched" but not how.
     - **Recommended:** A user joins the oldest group of the current tournament that has no one from their country yet. If there is none, a new group is opened. The group begins when its fifth member joins.
-    - **Status:** Open
+    - **Decided (Phase 07a):** as recommended. Same-country entries wait on a per-country lock row, so each one sees every earlier same-country join.
+    - **Status:** Decided
 
 11. **Concurrency mechanisms.** The brief requires correctness at high load but names no mechanism.
     - **Recommended:**
@@ -217,6 +218,7 @@ Each question lists what the brief leaves undecided and a recommended answer. No
     - **Decided so far:**
       - Level-ups (Phase 05): one atomic `UPDATE … SET level = level + 1, coins = coins + 25`, then a read-back in the same transaction.
       - Tournament rows (Phase 06): insert-if-absent on the unique date (`INSERT … ON DUPLICATE KEY UPDATE`).
+      - Matchmaking (Phase 07a): a per-country lock row, then the oldest open group without that country; unique (group, country) and (tournament, user) keys as the safety net.
     - **Status:** Open (entry fee, matchmaking and claims are decided in Phases 07 and 13)
 
 12. **Entering the same tournament twice.**

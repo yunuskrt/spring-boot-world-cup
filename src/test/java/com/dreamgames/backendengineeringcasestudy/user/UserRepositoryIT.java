@@ -3,6 +3,7 @@ package com.dreamgames.backendengineeringcasestudy.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,15 +13,18 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
 @SpringBootTest
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, DatabaseCleaner.class})
 class UserRepositoryIT {
+
+    @Autowired
+    private DatabaseCleaner databaseCleaner;
 
     @Autowired
     private UserRepository userRepository;
 
     @BeforeEach
     void clearUsers() {
-        userRepository.deleteAll();
+        databaseCleaner.clean();
     }
 
     @Test

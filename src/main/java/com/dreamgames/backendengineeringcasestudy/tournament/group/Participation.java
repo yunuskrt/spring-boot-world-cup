@@ -1,0 +1,69 @@
+package com.dreamgames.backendengineeringcasestudy.tournament.group;
+
+import com.dreamgames.backendengineeringcasestudy.user.Country;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "participations")
+public class Participation {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "tournament_id", nullable = false)
+    private long tournamentId;
+
+    @Column(name = "group_id", nullable = false)
+    private long groupId;
+
+    @Column(name = "user_id", nullable = false)
+    private long userId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Country country;
+
+    @Column(nullable = false)
+    private int score;
+
+    protected Participation() {}
+
+    public Participation(long tournamentId, long groupId, long userId, Country country) {
+        this.tournamentId = tournamentId;
+        this.groupId = groupId;
+        this.userId = userId;
+        this.country = country;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public long getTournamentId() {
+        return tournamentId;
+    }
+
+    public long getGroupId() {
+        return groupId;
+    }
+
+    public long getUserId() {
+        return userId;
+    }
+
+    public Country getCountry() {
+        return country;
+    }
+
+    public int getScore() {
+        return score;
+    }
+}

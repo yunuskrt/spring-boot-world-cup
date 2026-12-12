@@ -3,6 +3,7 @@ package com.dreamgames.backendengineeringcasestudy.tournament;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
 import java.time.LocalDate;
@@ -27,12 +28,15 @@ import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class, DatabaseCleaner.class})
 class TournamentServiceIT {
 
     private static final int PARALLEL_CALLS = 20;
     private static final long TIMEOUT_SECONDS = 30;
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 12);
+
+    @Autowired
+    private DatabaseCleaner databaseCleaner;
 
     @Autowired
     private TournamentService tournamentService;
@@ -45,7 +49,7 @@ class TournamentServiceIT {
 
     @BeforeEach
     void clearTournaments() {
-        jdbcTemplate.update("DELETE FROM tournaments");
+        databaseCleaner.clean();
     }
 
     @Test
