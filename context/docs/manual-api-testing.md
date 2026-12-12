@@ -71,7 +71,7 @@ curl -i -X POST localhost:8080/status
 | A path that doesn't exist | **404**, `code: "NOT_FOUND"`, `fieldErrors: []` |
 | `POST /status` (only `GET` exists) | **405** `METHOD_NOT_ALLOWED`, with an `Allow: GET` header |
 
-Validation errors need an endpoint, so they are checked from Phase 04 on.
+Validation errors (400) and a wrong `Content-Type` (415) need an endpoint that takes a body: they are checked in Phase 04.
 
 ## Phase 04 — Create User
 
@@ -84,8 +84,9 @@ curl -s -X POST localhost:8080/api/v1/users \
 | --- | --- |
 | `{"username":"player_1"}` | **201** `{id, username:"player_1", level:1, coins:5000, country}`, with `country` one of `TURKEY`, `UNITED_STATES`, `UNITED_KINGDOM`, `FRANCE`, `GERMANY` |
 | The same username again | **409** `USERNAME_TAKEN` |
+| `Player_1` after `player_1` (only the case differs) | **409** `USERNAME_TAKEN` |
 | `"ab"` (too short) | **400** `VALIDATION_FAILED`, `fieldErrors[0].field = "username"` |
-| A 21-character username | **400** `VALIDATION_FAILED` |
+| A 21-character username (`a_username_of_21_chrs`) | **400** `VALIDATION_FAILED` |
 | `"bad name!"` (space and `!`) | **400** `VALIDATION_FAILED` |
 | `{}`, no body, or `{bad json` | **400** `VALIDATION_FAILED` |
 | A `text/plain` body (`-H 'Content-Type: text/plain'`) | **415** `UNSUPPORTED_MEDIA_TYPE` |
@@ -123,7 +124,7 @@ Countries are random, so create more users than you need and keep one per countr
 ```bash
 for i in $(seq 20); do
   curl -s -X POST localhost:8080/api/v1/users \
-    -H 'Content-Type: application/json' -d "{\"username\":\"p$i\"}" \
+    -H 'Content-Type: application/json' -d "{\"username\":\"player_$i\"}" \
     | jq -r '"\(.id) \(.country)"'
 done | sort -k2 -u
 ```

@@ -7,6 +7,7 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "No endpoint matches this path."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not supported for this path."),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content type must be application/json."),
+    USERNAME_TAKEN(HttpStatus.CONFLICT, "This username is already taken."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
 
     private final HttpStatus status;

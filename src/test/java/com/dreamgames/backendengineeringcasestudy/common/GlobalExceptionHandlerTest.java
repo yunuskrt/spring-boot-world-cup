@@ -12,14 +12,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
+import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -27,21 +23,13 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 @WebMvcTest(ErrorProbeController.class)
-@Import({GlobalExceptionHandler.class, GlobalExceptionHandlerTest.FixedClockConfig.class})
+@Import({GlobalExceptionHandler.class, FixedClockConfiguration.class})
 class GlobalExceptionHandlerTest {
 
-    private static final String NOW = "2026-12-12T10:15:30Z";
+    private static final String NOW = FixedClockConfiguration.NOW.toString();
 
     @Autowired
     private MockMvc mockMvc;
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class FixedClockConfig {
-        @Bean
-        Clock clock() {
-            return Clock.fixed(Instant.parse(NOW), ZoneOffset.UTC);
-        }
-    }
 
     @Test
     void rejectsBlankBodyFieldWithFieldError() throws Exception {

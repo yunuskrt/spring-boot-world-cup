@@ -167,7 +167,7 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 1. **Username.** The group leaderboard shows a username (G2), but CreateUserRequest returns only id, level, coins and country, and the brief never says where a username comes from.
    - **Recommended:** CreateUserRequest takes a required, unique `username` from the client, validated for length and characters. The response also returns it.
-   - **Decided (Phase 02):** as recommended. 3–20 characters, `^[A-Za-z0-9_]+$`, stored as `users.username VARCHAR(20) NOT NULL UNIQUE`.
+   - **Decided (Phase 02):** as recommended. 3–20 characters, `^[A-Za-z0-9_]+$`, stored as `users.username VARCHAR(20) NOT NULL UNIQUE`. Unique regardless of case, through MySQL's default collation (Phase 04).
    - **Status:** Decided
 
 2. **Ties in a group.** The brief doesn't say who ranks higher when scores are equal, and that decides who gets the 10,000 and 5,000 coins.

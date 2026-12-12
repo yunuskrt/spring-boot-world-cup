@@ -9,7 +9,7 @@ Flows and rules come from `project-overview.md`. **⚠️ OQ n** marks a choice 
 - Base path: `/api/v1`. The starter's `/status` stays at the root, unchanged.
 - Content type: `application/json`. `/status` returns `text/plain`.
 - Times: ISO-8601 UTC strings (`2026-12-12T20:00:00Z`).
-- Ids are server-generated positive integers, JSON numbers (Java `long`) **⚠️ OQ 16**. Path ids are validated with `@Positive`.
+- Ids are server-generated positive integers, JSON numbers (Java `long`). Path ids are validated with `@Positive`.
 - The user acting is named by `{userId}` in the path. There is no authentication **⚠️ OQ 17**.
 - The server is authoritative. No request carries a level, coins, score, rank, reward, country or time. Endpoints with no request body take none.
 - `Country` is a JSON string, one of: `TURKEY`, `UNITED_STATES`, `UNITED_KINGDOM`, `FRANCE`, `GERMANY`.
@@ -50,7 +50,7 @@ Every error response, for every endpoint except `/status`, has this one body:
 | `PARTICIPATION_NOT_FOUND` | 404 | The user didn't enter that tournament |
 | `METHOD_NOT_ALLOWED` | 405 | The path exists but not with this method |
 | `UNSUPPORTED_MEDIA_TYPE` | 415 | A request body is sent with a `Content-Type` other than `application/json` |
-| `USERNAME_TAKEN` | 409 | Another user already has this username **⚠️ OQ 1** |
+| `USERNAME_TAKEN` | 409 | Another user already has this username, regardless of case |
 | `TOURNAMENT_NOT_ACTIVE` | 409 | Entry attempted outside 00:00–20:00 UTC **⚠️ OQ 5** |
 | `ALREADY_ENTERED` | 409 | The user is already in a group of the current tournament **⚠️ OQ 12** |
 | `UNCLAIMED_REWARD` | 409 | The user has an unclaimed reward from their last tournament (T8) **⚠️ OQ 4** |
@@ -81,7 +81,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 
 - Creates a user with level 1 and 5,000 coins (U1), and a country picked by the injected `RandomGenerator` (U2).
 - Returns `201` with the new user.
-- **⚠️ OQ 1:** the request body exists only because the client supplies the username. If usernames are generated instead, the endpoint takes no body and `USERNAME_TAKEN` goes away.
+- The client supplies only the username. Usernames are unique regardless of case: once `player_1` exists, `Player_1` gets `USERNAME_TAKEN`. The name is stored and returned as typed.
 
 ### 2. Update level — `POST /api/v1/users/{userId}/level-ups`
 
@@ -149,11 +149,11 @@ From the starter's `StatusController`, which is never modified. It returns the p
 
 All shapes are Java `record`s. Request records carry Bean Validation annotations.
 
-### `CreateUserRequest` **⚠️ OQ 1**
+### `CreateUserRequest`
 
 | Field | Type | Constraints |
 | --- | --- | --- |
-| `username` | `String` | Required. 3–20 characters, `^[A-Za-z0-9_]+$`. Unique (`USERNAME_TAKEN`). |
+| `username` | `String` | Required. 3–20 characters, `^[A-Za-z0-9_]+$`. Unique regardless of case (`USERNAME_TAKEN`). |
 
 ### `UserProgressResponse`
 
@@ -162,7 +162,7 @@ Returned by endpoints 1, 2 and 4: the brief's "progress data".
 | Field | Type | Notes |
 | --- | --- | --- |
 | `id` | `long` | The unique user ID |
-| `username` | `String` | **⚠️ OQ 1** |
+| `username` | `String` | |
 | `level` | `int` | Starts at 1 |
 | `coins` | `long` | Starts at 5,000 |
 | `country` | `Country` | Fixed at creation |
@@ -183,7 +183,7 @@ Returned by endpoints 3 and 6.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `userId` | `long` | |
-| `username` | `String` | **⚠️ OQ 1** |
+| `username` | `String` | |
 | `country` | `Country` | |
 | `score` | `int` | Tournament score, ≥ 0 |
 

@@ -1,0 +1,45 @@
+package com.dreamgames.backendengineeringcasestudy.user;
+
+import java.util.random.RandomGenerator;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class UserService {
+
+    // MySQL may report the key with its table prefix: users.uk_users_username
+    private static final String USERNAME_KEY = "uk_users_username";
+
+    private final UserRepository userRepository;
+    private final RandomGenerator randomGenerator;
+
+    public UserService(UserRepository userRepository, RandomGenerator randomGenerator) {
+        this.userRepository = userRepository;
+        this.randomGenerator = randomGenerator;
+    }
+
+    @Transactional
+    public UserProgressResponse createUser(CreateUserRequest request) {
+        User user = User.newPlayer(request.username(), Country.random(randomGenerator));
+        try {
+            return UserProgressResponse.from(userRepository.saveAndFlush(user));
+        } catch (DataIntegrityViolationException ex) {
+            if (violatesUsernameKey(ex)) {
+                throw new UsernameTakenException();
+            }
+            throw ex;
+        }
+    }
+
+    private static boolean violatesUsernameKey(DataIntegrityViolationException ex) {
+        for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                String constraint = violation.getConstraintName();
+                return constraint != null && constraint.endsWith(USERNAME_KEY);
+            }
+        }
+        return false;
+    }
+}

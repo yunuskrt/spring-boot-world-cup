@@ -13,6 +13,9 @@ import jakarta.persistence.Table;
 @Table(name = "users")
 public class User {
 
+    public static final int STARTING_LEVEL = 1;
+    public static final long STARTING_COINS = 5_000;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -37,6 +40,10 @@ public class User {
         this.level = level;
         this.coins = coins;
         this.country = country;
+    }
+
+    public static User newPlayer(String username, Country country) {
+        return new User(username, STARTING_LEVEL, STARTING_COINS, country);
     }
 
     public Long getId() {
