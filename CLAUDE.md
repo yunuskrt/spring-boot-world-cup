@@ -18,9 +18,9 @@ A single Spring Boot service. MySQL is the record; any extra data source (none y
 
 ## Commands
 
-- **Run**: `./mvnw spring-boot:run` (http://localhost:8080). Start the DB first with `docker compose up -d mysqldb`.
+- **Run**: `SPRING_DATASOURCE_USERNAME=user SPRING_DATASOURCE_PASSWORD=password ./mvnw spring-boot:run` (http://localhost:8080). Start the DB first with `docker compose up -d mysqldb`. Credentials come only from environment variables.
 - **Full stack**: `docker compose up --build`
-- **Build + every check**: `./mvnw verify` (unit + integration tests, Spotless check, Checkstyle)
+- **Build + every check**: `./mvnw verify` (unit + integration tests, Spotless check, Checkstyle). Needs Docker running: integration tests use Testcontainers MySQL.
 - **Unit tests**: `./mvnw test`, one class: `./mvnw test -Dtest=ClassNameTest`
 - **Format**: `./mvnw spotless:apply`
 - **Lint**: `./mvnw checkstyle:check`

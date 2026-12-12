@@ -167,7 +167,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 1. **Username.** The group leaderboard shows a username (G2), but CreateUserRequest returns only id, level, coins and country, and the brief never says where a username comes from.
    - **Recommended:** CreateUserRequest takes a required, unique `username` from the client, validated for length and characters. The response also returns it.
-   - **Status:** Open
+   - **Decided (Phase 02):** as recommended. 3–20 characters, `^[A-Za-z0-9_]+$`, stored as `users.username VARCHAR(20) NOT NULL UNIQUE`.
+   - **Status:** Decided
 
 2. **Ties in a group.** The brief doesn't say who ranks higher when scores are equal, and that decides who gets the 10,000 and 5,000 coins.
    - **Recommended:** Higher score first. On equal scores, whoever reached that score first ranks higher. This needs the time of each user's last score change. The same order is used for leaderboards, ranks and rewards.
@@ -232,7 +233,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 16. **User ID format.** The brief only says "unique user ID".
     - **Recommended:** A database-generated `BIGINT` auto-increment id, exposed as a number.
-    - **Status:** Open
+    - **Decided (Phase 02):** as recommended. `users.id BIGINT AUTO_INCREMENT`, mapped with JPA `GenerationType.IDENTITY`.
+    - **Status:** Decided
 
 17. **Authentication.** The brief asks for a "fast and secure" API, but there are no logins or tokens.
     - **Recommended:** No authentication. The user id is in the request path, and the README states this as an assumption. "Secure" here means strict input validation, the server being authoritative, and no internal details in error responses.
