@@ -22,3 +22,4 @@ Not Started
 
 - Phase 01 — Repo & Scaffold: Boot 4.2.0, Clock/Random beans, verify green
 - Phase 02 — Persistence & Schema: users table, validate, Testcontainers
+- Phase 03 — Error Shape & Validation: one error body, advice, base codes

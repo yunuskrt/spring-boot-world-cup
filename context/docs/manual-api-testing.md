@@ -63,11 +63,13 @@ docker compose exec mysqldb mysql -uuser -ppassword mysql-db -e 'SHOW CREATE TAB
 
 ```bash
 curl -i localhost:8080/api/v1/nope
+curl -i -X POST localhost:8080/status
 ```
 
 | Input | Expect |
 | --- | --- |
 | A path that doesn't exist | **404**, `code: "NOT_FOUND"`, `fieldErrors: []` |
+| `POST /status` (only `GET` exists) | **405** `METHOD_NOT_ALLOWED`, with an `Allow: GET` header |
 
 Validation errors need an endpoint, so they are checked from Phase 04 on.
 
@@ -86,6 +88,7 @@ curl -s -X POST localhost:8080/api/v1/users \
 | A 21-character username | **400** `VALIDATION_FAILED` |
 | `"bad name!"` (space and `!`) | **400** `VALIDATION_FAILED` |
 | `{}`, no body, or `{bad json` | **400** `VALIDATION_FAILED` |
+| A `text/plain` body (`-H 'Content-Type: text/plain'`) | **415** `UNSUPPORTED_MEDIA_TYPE` |
 | Extra fields such as `"coins": 99999` | Ignored. The user still starts with 5,000 coins. |
 
 Create a few users and check that the countries vary.

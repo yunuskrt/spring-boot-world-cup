@@ -49,6 +49,7 @@ Every error response, for every endpoint except `/status`, has this one body:
 | `GROUP_NOT_FOUND` | 404 | `{groupId}` names no group |
 | `PARTICIPATION_NOT_FOUND` | 404 | The user didn't enter that tournament |
 | `METHOD_NOT_ALLOWED` | 405 | The path exists but not with this method |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | A request body is sent with a `Content-Type` other than `application/json` |
 | `USERNAME_TAKEN` | 409 | Another user already has this username **⚠️ OQ 1** |
 | `TOURNAMENT_NOT_ACTIVE` | 409 | Entry attempted outside 00:00–20:00 UTC **⚠️ OQ 5** |
 | `ALREADY_ENTERED` | 409 | The user is already in a group of the current tournament **⚠️ OQ 12** |
@@ -74,7 +75,7 @@ Every error response, for every endpoint except `/status`, has this one body:
 | 7 | GetCountryLeaderboardRequest | `GET` | `/api/v1/tournaments/{tournamentId}/country-leaderboard` | — | `200` `CountryLeaderboardResponse` | `VALIDATION_FAILED`, `TOURNAMENT_NOT_FOUND` |
 | — | *(starter)* | `GET` | `/status` | — | `200` `text/plain` `Server is up!` | — |
 
-Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_ERROR`.
+Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_ERROR`. Endpoints that take a body can also return `UNSUPPORTED_MEDIA_TYPE`.
 
 ### 1. Create user — `POST /api/v1/users`
 
