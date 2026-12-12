@@ -1,0 +1,265 @@
+# Manual API Testing
+
+What to check by hand after each phase: which endpoint, what to send, and what to expect.
+
+The endpoints and error codes come from `context/api-contract.md`. If the contract changes, this file changes with it. The automated tests stay the real proof; these checks show the running app behaves the same way.
+
+Some expectations rest on Open Questions in `project-overview.md` that are still open (ties, unfilled groups, scoring before the group begins or after 20:00 UTC). They hold only if those questions are decided as recommended. Update this file when a phase spec decides otherwise.
+
+## Setup
+
+Run these the same way in every phase:
+
+```bash
+docker compose up --build -d      # app on :8080, starts once mysqldb is healthy
+curl -s localhost:8080/status     # → Server is up!
+docker compose down               # stop the stack
+```
+
+- Compose keeps no MySQL data between runs, so every `docker compose up` starts with an empty database.
+- The examples use `jq` to pick fields out of JSON (`brew install jq`). It's optional.
+- Add `-i` to any `curl` to see the HTTP status line.
+
+## Phases at a glance
+
+| Phase | Test by hand? | What to check |
+| --- | --- | --- |
+| 02 Persistence & Schema | Only the DB | `/status` works and the `users` table exists |
+| 03 Error Shape & Validation | A little | An unknown path returns the error shape |
+| **04 Create User** | **Yes** | `POST /api/v1/users` |
+| **05 Update Level** | **Yes**, plus a parallel test | `POST /api/v1/users/{id}/level-ups` |
+| 06 Tournament Lifecycle | No | It's internal. You'll see it work through Phase 07. |
+| **07 Enter Tournament & Matchmaking** | **Yes** | `POST /api/v1/users/{id}/tournament-entries` |
+| 08 Tournament Scoring | Yes, through Phase 09 | Scores rise only once the group has begun |
+| **09 Group Leaderboard** | **Yes** | `GET /api/v1/groups/{groupId}/leaderboard` |
+| **10 Country Leaderboard** | **Yes** | `GET /api/v1/tournaments/{tournamentId}/country-leaderboard` |
+| **11 Group Rank** | **Yes** | `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank` |
+| 12 Tournament Settlement | Hard | Needs the time past 20:00 UTC (see [Time](#time)) |
+| **13 Claim Reward** | **Yes**, after 20:00 UTC | `POST /api/v1/users/{id}/reward-claims` |
+| 14 Load & Concurrency Tests | Optional | Parallel `curl` loops |
+| 15 Docs & Postman | **Full run** | The whole Postman collection, start to finish |
+
+Every error response, except from `/status`, has this shape:
+
+```json
+{ "code": "…", "message": "…", "timestamp": "…Z", "path": "/api/v1/…", "fieldErrors": [] }
+```
+
+`fieldErrors` is filled only for `VALIDATION_FAILED`.
+
+## Phase 02 — Persistence & Schema
+
+```bash
+curl -s localhost:8080/status
+docker compose exec mysqldb mysql -uuser -ppassword mysql-db -e 'SHOW CREATE TABLE users'
+```
+
+| Check | Expect |
+| --- | --- |
+| `/status` | `Server is up!` |
+| `SHOW CREATE TABLE users` | `id`, `username`, `level`, `coins`, `country`, with `uk_users_username` and the three CHECK constraints |
+
+## Phase 03 — Error Shape & Validation
+
+```bash
+curl -i localhost:8080/api/v1/nope
+```
+
+| Input | Expect |
+| --- | --- |
+| A path that doesn't exist | **404**, `code: "NOT_FOUND"`, `fieldErrors: []` |
+
+Validation errors need an endpoint, so they are checked from Phase 04 on.
+
+## Phase 04 — Create User
+
+```bash
+curl -s -X POST localhost:8080/api/v1/users \
+  -H 'Content-Type: application/json' -d '{"username":"player_1"}'
+```
+
+| Input | Expect |
+| --- | --- |
+| `{"username":"player_1"}` | **201** `{id, username:"player_1", level:1, coins:5000, country}`, with `country` one of `TURKEY`, `UNITED_STATES`, `UNITED_KINGDOM`, `FRANCE`, `GERMANY` |
+| The same username again | **409** `USERNAME_TAKEN` |
+| `"ab"` (too short) | **400** `VALIDATION_FAILED`, `fieldErrors[0].field = "username"` |
+| A 21-character username | **400** `VALIDATION_FAILED` |
+| `"bad name!"` (space and `!`) | **400** `VALIDATION_FAILED` |
+| `{}`, no body, or `{bad json` | **400** `VALIDATION_FAILED` |
+| Extra fields such as `"coins": 99999` | Ignored. The user still starts with 5,000 coins. |
+
+Create a few users and check that the countries vary.
+
+## Phase 05 — Update Level
+
+```bash
+curl -s -X POST localhost:8080/api/v1/users/1/level-ups
+```
+
+| Input | Expect |
+| --- | --- |
+| An existing id | **200**, level +1 and coins +25 on each call |
+| `999999` | **404** `USER_NOT_FOUND` |
+| `0`, `-1` or `abc` | **400** `VALIDATION_FAILED` |
+
+Parallel test: no level-up may be lost.
+
+```bash
+# fresh user 1 (level 1, 5000 coins): 50 level-ups, 10 at a time
+seq 50 | xargs -P 10 -I{} curl -s -o /dev/null -X POST localhost:8080/api/v1/users/1/level-ups
+curl -s -X POST localhost:8080/api/v1/users/1/level-ups
+# expect level 52, coins 5000 + 51 × 25 = 6275
+```
+
+## Phase 07 — Enter Tournament & Matchmaking
+
+### Preparing users
+
+Countries are random, so create more users than you need and keep one per country:
+
+```bash
+for i in $(seq 20); do
+  curl -s -X POST localhost:8080/api/v1/users \
+    -H 'Content-Type: application/json' -d "{\"username\":\"p$i\"}" \
+    | jq -r '"\(.id) \(.country)"'
+done | sort -k2 -u
+```
+
+This prints one id per country. If a country is missing, run it again with other usernames.
+
+Bring a user to level 20 (19 level-ups):
+
+```bash
+for i in $(seq 19); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/1/level-ups; done
+```
+
+### Entering
+
+```bash
+curl -s -X POST localhost:8080/api/v1/users/1/tournament-entries
+```
+
+| Input | Expect |
+| --- | --- |
+| A user at level 20 or higher | **201** `{tournamentId, groupId, startedAt:null, entries:[{userId, username, country, score:0}]}`, and the user has 1,000 fewer coins |
+| The same user again | **409** `ALREADY_ENTERED`, and no coins taken |
+| A user below level 20 | **422** `LEVEL_TOO_LOW`, and no coins taken |
+| `999999` | **404** `USER_NOT_FOUND` |
+| 5 users from 5 different countries | All in one `groupId`. `startedAt` is set when the fifth joins. |
+| 2 users from the same country | Different `groupId`s |
+
+Note the `tournamentId` and `groupId`: the next phases use them.
+
+Two errors are hard to trigger by hand, so the automated tests cover them:
+
+- `INSUFFICIENT_COINS`: a user can't drop below 1,000 coins without playing several tournaments.
+- `TOURNAMENT_NOT_ACTIVE`: only happens after 20:00 UTC (see [Time](#time)).
+
+## Phase 08 — Tournament Scoring
+
+Checked through the group leaderboard (Phase 09):
+
+| Situation | Expect |
+| --- | --- |
+| Level-up while the group is still waiting for players | Level and coins rise, the score stays 0 |
+| Level-up after the group has begun | The score rises by 1 |
+| Level-up at or after 20:00 UTC | Level and coins rise, the score doesn't |
+
+## Phase 09 — Group Leaderboard
+
+```bash
+curl -s localhost:8080/api/v1/groups/1/leaderboard
+```
+
+| Input | Expect |
+| --- | --- |
+| A started group, members levelled up different numbers of times | **200**, entries sorted by score, highest first. New scores show up right away. |
+| Two members with equal scores | Whoever reached that score first is listed first |
+| A group still waiting | **200**, `startedAt: null`, every score 0 |
+| `999999` | **404** `GROUP_NOT_FOUND` |
+| `0` or `abc` | **400** `VALIDATION_FAILED` |
+
+## Phase 10 — Country Leaderboard
+
+```bash
+curl -s localhost:8080/api/v1/tournaments/1/country-leaderboard
+```
+
+| Input | Expect |
+| --- | --- |
+| A tournament with started groups | **200**, **always 5 entries**. Each country's score is the sum of its users' scores, sorted highest first. |
+| A country nobody scored for | Listed with score 0 |
+| `999999` | **404** `TOURNAMENT_NOT_FOUND` |
+| `0` or `abc` | **400** `VALIDATION_FAILED` |
+
+Check that the sum matches: add up each country's scores from the group leaderboards.
+
+## Phase 11 — Group Rank
+
+```bash
+curl -s localhost:8080/api/v1/users/1/tournaments/1/rank
+```
+
+| Input | Expect |
+| --- | --- |
+| A user in a started group | **200** `{userId, tournamentId, groupId, rank, score}`, `rank` 1–5, matching the group leaderboard's order |
+| A user in a group that hasn't begun | **409** `GROUP_NOT_STARTED` |
+| A user who didn't enter that tournament | **404** `PARTICIPATION_NOT_FOUND` |
+| An unknown user | **404** `USER_NOT_FOUND` |
+| An unknown tournament | **404** `TOURNAMENT_NOT_FOUND` |
+
+## Phase 12 — Tournament Settlement
+
+Needs the time past 20:00 UTC.
+
+| Check | Expect |
+| --- | --- |
+| Level-ups after 20:00 UTC | Final scores don't change |
+| A group that never filled | Members get their 1,000 coins back (if Open Question 3 is decided as recommended) |
+| Rank for that day's tournament the next day | Same rank and score as at 20:00 UTC |
+
+## Phase 13 — Claim Reward
+
+```bash
+curl -s -X POST localhost:8080/api/v1/users/1/reward-claims
+```
+
+| When | Expect |
+| --- | --- |
+| Before 20:00 UTC | **409** `TOURNAMENT_NOT_ENDED` |
+| After 20:00 UTC, 1st place | **200**, coins +10,000 |
+| After 20:00 UTC, 2nd place | **200**, coins +5,000 |
+| Claiming a second time | **409** `REWARD_ALREADY_CLAIMED` |
+| 3rd–5th place, an unfilled group, or never entered | **409** `NO_REWARD_TO_CLAIM` |
+| 1st or 2nd place, entering the next day without claiming | **409** `UNCLAIMED_REWARD` |
+
+Parallel test: only one claim pays.
+
+```bash
+seq 10 | xargs -P 10 -I{} curl -s -X POST localhost:8080/api/v1/users/1/reward-claims | jq -r .code
+# expect one null (the success, which has no code) and nine REWARD_ALREADY_CLAIMED
+```
+
+## Phase 14 — Load & Concurrency Tests
+
+Optional by hand: the automated tests prove the same invariants. The `xargs -P` loops in Phases 05 and 13 are the manual version, and the same loop works for entries:
+
+| Invariant | Manual check |
+| --- | --- |
+| No lost level-ups | Phase 05 loop |
+| The fee is taken once | Fire 10 parallel entries for one user: one **201**, coins −1,000 exactly once |
+| Never 2 users of one country in a group | Many parallel entries, then check each group's leaderboard |
+| A reward pays once | Phase 13 loop |
+
+## Phase 15 — Docs & Postman
+
+Run the whole Postman collection on a fresh stack (`docker compose down`, then `docker compose up --build -d`). Every request should return the status and body described above.
+
+## Time
+
+The tournament runs 00:00–20:00 UTC, which is **03:00–23:00 Turkey time (UTC+3)**.
+
+To test what happens after the tournament ends (Phases 07, 08, 12, 13), either:
+
+- test after 23:00 Turkey time;
+- or decide in the Phase 12 spec whether to add a way to pin the clock for local runs, for example a `dev` profile with a fixed `Clock`. That would be a new feature, so it isn't planned yet.
