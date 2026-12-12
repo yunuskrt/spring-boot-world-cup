@@ -172,7 +172,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 2. **Ties in a group.** The brief doesn't say who ranks higher when scores are equal, and that decides who gets the 10,000 and 5,000 coins.
    - **Recommended:** Higher score first. On equal scores, whoever reached that score first ranks higher. This needs the time of each user's last score change. The same order is used for leaderboards, ranks and rewards.
-   - **Status:** Open
+   - **Timestamp decided (Phase 08):** `participations.last_scored_at`, set by the statement that adds each point. Order: score, then `last_scored_at` (earlier first), then join order.
+   - **Status:** Open (the ordering is applied in Phase 09)
 
 3. **Groups that never fill.** A group that doesn't get all five countries by 20:00 UTC never begins (T4).
    - **Recommended:** Refund the 1,000 coins to every member. Nobody ranks and nobody gets a reward. The participation counts as settled, so it doesn't block the next entry (T8). The refund happens when the tournament closes or on the user's next request.
@@ -194,11 +195,13 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 7. **Level-ups before the group begins.** T5 counts levels only "after the group begins".
    - **Recommended:** Level-ups between entering and the fifth member joining raise level and coins (U5) but add no score. The group's start time is the cutoff.
-   - **Status:** Open
+   - **Decided (Phase 08):** as recommended. The scoring statement adds a point only when the group's `started_at` is set.
+   - **Status:** Decided
 
 8. **Level-ups after the tournament ends.** After 20:00 UTC, users "compete until the tournament ends" (T6), but the brief doesn't say a level-up stops counting.
    - **Recommended:** Level-ups at or after 20:00 UTC still give level and 25 coins but add no score. Final scores are frozen at 20:00 UTC.
-   - **Status:** Open
+   - **Decided (Phase 08):** as recommended. The same [00:00, 20:00) window as entry, read from the `Clock` when the level-up is processed.
+   - **Status:** Decided
 
 9. **Where real-time leaderboards are read from.** The brief welcomes an extra data source "if it helps to have better performance".
    - **Recommended:** MySQL is the record. Redis sorted sets serve group and country leaderboards in real time, with a container and init script added to Docker Compose. If Redis is lost, the leaderboards are rebuilt from MySQL. Before committing to it, compare with a MySQL-only design (indexed queries on a group's five rows, plus a per-country score counter), e.g. via `/research`.
@@ -221,6 +224,7 @@ Each question lists what the brief leaves undecided and a recommended answer. No
       - Tournament rows (Phase 06): insert-if-absent on the unique date (`INSERT … ON DUPLICATE KEY UPDATE`).
       - Matchmaking (Phase 07a): a per-country lock row, then the oldest open group without that country; unique (group, country) and (tournament, user) keys as the safety net.
       - Entry fee (Phase 07b): user row lock, then `coins = coins - 1000 WHERE coins >= 1000`.
+      - Scoring (Phase 08): one atomic `UPDATE … JOIN` that adds the point only when the group has started, in the level-up's transaction (read committed).
     - **Status:** Open (claims are decided in Phase 13)
 
 12. **Entering the same tournament twice.**

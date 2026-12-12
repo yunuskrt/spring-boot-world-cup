@@ -28,3 +28,4 @@ Not Started
 - Phase 06 — Tournament Lifecycle: daily UTC window, race-safe day rows
 - Phase 07a — Groups & Matchmaking: country lock rows, race-safe joins
 - Phase 07b — Enter Tournament: user lock, fee once, 201 group leaderboard
+- Phase 08 — Tournament Scoring: atomic +1 score once started, before 20:00

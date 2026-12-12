@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 
 @Entity
 @Table(name = "participations")
@@ -33,6 +34,9 @@ public class Participation {
 
     @Column(nullable = false)
     private int score;
+
+    @Column(name = "last_scored_at")
+    private Instant lastScoredAt;
 
     protected Participation() {}
 
@@ -65,5 +69,9 @@ public class Participation {
 
     public int getScore() {
         return score;
+    }
+
+    public Instant getLastScoredAt() {
+        return lastScoredAt;
     }
 }

@@ -4,17 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentScorer;
 import java.sql.SQLException;
 import java.util.Optional;
 import java.util.Random;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -24,12 +28,14 @@ class UserServiceTest {
     private static final long GENERATED_ID = 7;
 
     private UserRepository userRepository;
+    private TournamentScorer tournamentScorer;
     private UserService userService;
 
     @BeforeEach
     void setUp() {
         userRepository = mock(UserRepository.class);
-        userService = new UserService(userRepository, new Random(SEED));
+        tournamentScorer = mock(TournamentScorer.class);
+        userService = new UserService(userRepository, new Random(SEED), tournamentScorer);
     }
 
     @Test
@@ -87,11 +93,27 @@ class UserServiceTest {
     }
 
     @Test
+    void levelUpScoresWithTheLevelReadBackAfterTheUpdate() {
+        User levelled = new User("player_1", 21, 5_025, Country.FRANCE);
+        ReflectionTestUtils.setField(levelled, "id", GENERATED_ID);
+        when(userRepository.levelUp(GENERATED_ID, User.LEVEL_UP_COINS)).thenReturn(1);
+        when(userRepository.findById(GENERATED_ID)).thenReturn(Optional.of(levelled));
+
+        userService.levelUp(GENERATED_ID);
+
+        InOrder order = inOrder(userRepository, tournamentScorer);
+        order.verify(userRepository).levelUp(GENERATED_ID, User.LEVEL_UP_COINS);
+        order.verify(userRepository).findById(GENERATED_ID);
+        order.verify(tournamentScorer).recordLevelUp(GENERATED_ID, 21);
+    }
+
+    @Test
     void levelUpOfUnknownUserThrowsUserNotFoundAndReadsNothing() {
         when(userRepository.levelUp(GENERATED_ID, User.LEVEL_UP_COINS)).thenReturn(0);
 
         assertThatThrownBy(() -> userService.levelUp(GENERATED_ID)).isInstanceOf(UserNotFoundException.class);
         verify(userRepository, never()).findById(anyLong());
+        verifyNoInteractions(tournamentScorer);
     }
 
     private static DataIntegrityViolationException violationOf(String constraint) {

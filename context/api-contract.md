@@ -13,7 +13,7 @@ Flows and rules come from `project-overview.md`. **⚠️ OQ n** marks a choice 
 - The user acting is named by `{userId}` in the path. There is no authentication **⚠️ OQ 17**.
 - The server is authoritative. No request carries a level, coins, score, rank, reward, country or time. Endpoints with no request body take none.
 - `Country` is a JSON string, one of: `TURKEY`, `UNITED_STATES`, `UNITED_KINGDOM`, `FRANCE`, `GERMANY`.
-- Leaderboards are sorted by score, highest first. Equal scores are ordered by who reached the score first **⚠️ OQ 2**. Ranks start at 1 and follow the same order.
+- Leaderboards are sorted by score, highest first. Equal scores are ordered by who reached the score first (earlier `last_scored_at`), then by join order **⚠️ OQ 2**. Ranks start at 1 and follow the same order.
 - "Real-time" means every read reflects all level-ups committed before it. There is no push **⚠️ OQ 19**.
 
 ## Error shape
@@ -86,7 +86,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 ### 2. Update level — `POST /api/v1/users/{userId}/level-ups`
 
 - One call is one level completed: level +1, coins +25 (U5).
-- If the user's group has begun and the tournament hasn't ended, it also adds 1 to their tournament score (T5) **⚠️ OQ 7, 8**.
+- If the user's group has begun and the clock reads before 20:00 UTC, it also adds 1 to their tournament score (T5). A level-up while the group is still waiting for players, or at or after 20:00 UTC, adds no score. Only today's tournament can score.
 - Every call counts, including client retries: there is no idempotency key. A client that retries after a timeout may level up twice.
 - Returns the updated progress.
 - The path is a sub-resource, `level-ups`, named as `coding-standards.md` § Naming does.

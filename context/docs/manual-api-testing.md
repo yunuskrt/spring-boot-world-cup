@@ -232,13 +232,24 @@ Expect **1 × 201** and **9 × 409**, then **4500**: 5,475 − 1,000 + 25, the f
 
 ## Phase 08 — Tournament Scoring
 
-Checked through the group leaderboard (Phase 09):
+The group leaderboard endpoint comes in Phase 09, so read scores straight from MySQL. Run the Phase 07 section first, in the same terminal: it leaves `$A`'s group started and `$S1`'s group waiting.
+
+```bash
+scores() {
+  docker compose exec -T mysqldb mysql -uuser -ppassword mysql-db -N -e \
+    "SELECT user_id, score, last_scored_at FROM participations WHERE user_id IN ($(echo "$@" | tr ' ' ','))" 2>/dev/null
+}
+for i in $(seq 3); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/$A/level-ups; done
+for i in $(seq 3); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/$S1/level-ups; done
+scores $A $S1
+```
 
 | Situation | Expect |
 | --- | --- |
-| Level-up while the group is still waiting for players | Level and coins rise, the score stays 0 |
-| Level-up after the group has begun | The score rises by 1 |
-| Level-up at or after 20:00 UTC | Level and coins rise, the score doesn't |
+| `$A`: 3 level-ups in a started group | score **3**, `last_scored_at` set |
+| `$S1`: 3 level-ups in a waiting group | score **0**, `last_scored_at` `NULL` |
+| Either user | level and coins still rise by 1 and 25 per call |
+| Level-up at or after 20:00 UTC | Level and coins rise, the score doesn't (see [Time](#time); the automated tests cover it) |
 
 ## Phase 09 — Group Leaderboard
 

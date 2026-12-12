@@ -1,9 +1,11 @@
 package com.dreamgames.backendengineeringcasestudy.user;
 
+import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentScorer;
 import java.util.random.RandomGenerator;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -14,10 +16,13 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final RandomGenerator randomGenerator;
+    private final TournamentScorer tournamentScorer;
 
-    public UserService(UserRepository userRepository, RandomGenerator randomGenerator) {
+    public UserService(
+            UserRepository userRepository, RandomGenerator randomGenerator, TournamentScorer tournamentScorer) {
         this.userRepository = userRepository;
         this.randomGenerator = randomGenerator;
+        this.tournamentScorer = tournamentScorer;
     }
 
     @Transactional
@@ -33,12 +38,15 @@ public class UserService {
         }
     }
 
-    @Transactional
+    // read committed: no gap lock on participations for users not entered
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public UserProgressResponse levelUp(long userId) {
         if (userRepository.levelUp(userId, User.LEVEL_UP_COINS) == 0) {
             throw new UserNotFoundException();
         }
-        return UserProgressResponse.from(userRepository.findById(userId).orElseThrow(UserNotFoundException::new));
+        User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+        tournamentScorer.recordLevelUp(userId, user.getLevel());
+        return UserProgressResponse.from(user);
     }
 
     private static boolean violatesUsernameKey(DataIntegrityViolationException ex) {
