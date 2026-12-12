@@ -3,10 +3,14 @@ package com.dreamgames.backendengineeringcasestudy.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.sql.SQLException;
+import java.util.Optional;
 import java.util.Random;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,6 +71,27 @@ class UserServiceTest {
 
         assertThatThrownBy(() -> userService.createUser(new CreateUserRequest("player_1")))
                 .isSameAs(unnamed);
+    }
+
+    @Test
+    void levelUpAddsOneLevelAndTwentyFiveCoinsAndReturnsTheRowReadBack() {
+        User levelled = new User("player_1", 2, 5_025, Country.FRANCE);
+        ReflectionTestUtils.setField(levelled, "id", GENERATED_ID);
+        when(userRepository.levelUp(GENERATED_ID, 25)).thenReturn(1);
+        when(userRepository.findById(GENERATED_ID)).thenReturn(Optional.of(levelled));
+
+        UserProgressResponse response = userService.levelUp(GENERATED_ID);
+
+        assertThat(response).isEqualTo(new UserProgressResponse(GENERATED_ID, "player_1", 2, 5_025, Country.FRANCE));
+        verify(userRepository).levelUp(GENERATED_ID, User.LEVEL_UP_COINS);
+    }
+
+    @Test
+    void levelUpOfUnknownUserThrowsUserNotFoundAndReadsNothing() {
+        when(userRepository.levelUp(GENERATED_ID, User.LEVEL_UP_COINS)).thenReturn(0);
+
+        assertThatThrownBy(() -> userService.levelUp(GENERATED_ID)).isInstanceOf(UserNotFoundException.class);
+        verify(userRepository, never()).findById(anyLong());
     }
 
     private static DataIntegrityViolationException violationOf(String constraint) {

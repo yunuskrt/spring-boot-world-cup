@@ -15,6 +15,7 @@ public class User {
 
     public static final int STARTING_LEVEL = 1;
     public static final long STARTING_COINS = 5_000;
+    public static final long LEVEL_UP_COINS = 25;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

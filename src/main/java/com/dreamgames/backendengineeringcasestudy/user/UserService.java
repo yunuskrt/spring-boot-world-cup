@@ -33,6 +33,14 @@ public class UserService {
         }
     }
 
+    @Transactional
+    public UserProgressResponse levelUp(long userId) {
+        if (userRepository.levelUp(userId, User.LEVEL_UP_COINS) == 0) {
+            throw new UserNotFoundException();
+        }
+        return UserProgressResponse.from(userRepository.findById(userId).orElseThrow(UserNotFoundException::new));
+    }
+
     private static boolean violatesUsernameKey(DataIntegrityViolationException ex) {
         for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException violation) {

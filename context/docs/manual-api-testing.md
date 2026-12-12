@@ -96,6 +96,8 @@ Create a few users and check that the countries vary.
 
 ## Phase 05 — Update Level
 
+On a fresh stack the database is empty: create `player_1` first with the Phase 04 command, or every call returns **404**.
+
 ```bash
 curl -s -X POST localhost:8080/api/v1/users/1/level-ups
 ```
@@ -104,9 +106,10 @@ curl -s -X POST localhost:8080/api/v1/users/1/level-ups
 | --- | --- |
 | An existing id | **200**, level +1 and coins +25 on each call |
 | `999999` | **404** `USER_NOT_FOUND` |
-| `0`, `-1` or `abc` | **400** `VALIDATION_FAILED` |
+| `0`, `-1` or `abc` | **400** `VALIDATION_FAILED`, `fieldErrors[0].field = "userId"` |
+| `GET` instead of `POST` | **405** `METHOD_NOT_ALLOWED` |
 
-Parallel test: no level-up may be lost.
+Parallel test: no level-up may be lost. Run it on a user still at level 1: before the rows above, or on a second new user (then use its id).
 
 ```bash
 # fresh user 1 (level 1, 5000 coins): 50 level-ups, 10 at a time

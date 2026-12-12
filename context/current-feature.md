@@ -24,3 +24,4 @@ Not Started
 - Phase 02 — Persistence & Schema: users table, validate, Testcontainers
 - Phase 03 — Error Shape & Validation: one error body, advice, base codes
 - Phase 04 — Create User: POST /users, random country, unique username
+- Phase 05 — Update Level: atomic +1 level/+25 coins, parallel-safe

@@ -213,7 +213,9 @@ Each question lists what the brief leaves undecided and a recommended answer. No
       - A row lock or unique constraints for matchmaking: e.g. a unique (group, country) key and a unique (tournament, user) key.
       - A conditional update for claims (`… WHERE claimed = false`).
       - Each choice is recorded in its phase spec and proved with a parallel-request test.
-    - **Status:** Open
+    - **Decided so far:**
+      - Level-ups (Phase 05): one atomic `UPDATE … SET level = level + 1, coins = coins + 25`, then a read-back in the same transaction.
+    - **Status:** Open (entry fee, matchmaking and claims are decided in Phases 07 and 13)
 
 12. **Entering the same tournament twice.**
     - **Recommended:** A user can be in at most one group per tournament, enforced with a unique key. A second entry is rejected with a typed error (e.g. `ALREADY_ENTERED`, HTTP 409) and no fee is taken.
@@ -242,7 +244,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 18. **Duplicate UpdateLevel requests.** A client retry after a network timeout would count twice.
     - **Recommended:** Every UpdateLevel call is one level completed. No idempotency key, documented in the README as an assumption.
-    - **Status:** Open
+    - **Decided (Phase 05):** as recommended. The idempotency key stays in `todo.md` § Deferred.
+    - **Status:** Decided
 
 19. **What "real-time" means.** It could mean pushing updates to clients or just always-fresh reads.
     - **Recommended:** Pull over REST: every leaderboard read reflects all level-ups committed before it, with no stale snapshot. No WebSocket or push.

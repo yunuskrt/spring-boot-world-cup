@@ -4,8 +4,10 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -108,6 +110,56 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.code").value("USERNAME_TAKEN"))
                 .andExpect(jsonPath("$.message").value("This username is already taken."))
                 .andExpect(jsonPath("$.path").value(USERS));
+    }
+
+    @Test
+    void levelsUpAndReturnsProgress() throws Exception {
+        when(userService.levelUp(1)).thenReturn(new UserProgressResponse(1, "player_1", 2, 5_025, Country.FRANCE));
+
+        mockMvc.perform(post(USERS + "/1/level-ups"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.level").value(2))
+                .andExpect(jsonPath("$.coins").value(5_025));
+    }
+
+    @Test
+    void ignoresClientSuppliedProgressOnLevelUp() throws Exception {
+        when(userService.levelUp(1)).thenReturn(new UserProgressResponse(1, "player_1", 2, 5_025, Country.FRANCE));
+
+        mockMvc.perform(post(USERS + "/1/level-ups")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"level\":99,\"coins\":1000000}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level").value(2))
+                .andExpect(jsonPath("$.coins").value(5_025));
+        verify(userService).levelUp(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "abc"})
+    void rejectsInvalidUserIdOnLevelUp(String userId) throws Exception {
+        expectValidationFailed(mockMvc.perform(post(USERS + "/" + userId + "/level-ups")))
+                .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
+                .andExpect(jsonPath("$.fieldErrors[0].field").value("userId"));
+        verifyNoInteractions(userService);
+    }
+
+    @Test
+    void returnsNotFoundWhenLevellingUpUnknownUser() throws Exception {
+        when(userService.levelUp(999_999)).thenThrow(new UserNotFoundException());
+
+        mockMvc.perform(post(USERS + "/999999/level-ups"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"))
+                .andExpect(jsonPath("$.message").value("No user exists with this id."));
+    }
+
+    @Test
+    void rejectsGetOnLevelUps() throws Exception {
+        mockMvc.perform(get(USERS + "/1/level-ups"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
     }
 
     private ResultActions postJson(String body) throws Exception {

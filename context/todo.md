@@ -12,7 +12,7 @@ This todo file is for developer-side use.
 - [x] **Phase 02 — Persistence & Schema**: JPA + MySQL wiring, users table in the dump, Compose healthcheck, Testcontainers.
 - [x] **Phase 03 — Error Shape & Validation**: One error shape, @RestControllerAdvice, typed exceptions, base codes.
 - [x] **Phase 04 — Create User**: 5,000 coins, level 1, random country, username; returns progress.
-- [ ] **Phase 05 — Update Level**: Atomic +1 level and +25 coins under concurrent requests.
+- [x] **Phase 05 — Update Level**: Atomic +1 level and +25 coins under concurrent requests.
 - [ ] **Phase 06 — Tournament Lifecycle**: Daily 00:00–20:00 UTC window from the Clock, tournament rows.
 - [ ] **Phase 07 — Enter Tournament & Matchmaking**: Level ≥ 20, 1,000-coin fee, one-per-country groups.
 - [ ] **Phase 08 — Tournament Scoring**: Level-ups add 1 score once the group has begun, until 20:00 UTC.

@@ -87,7 +87,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 
 - One call is one level completed: level +1, coins +25 (U5).
 - If the user's group has begun and the tournament hasn't ended, it also adds 1 to their tournament score (T5) **⚠️ OQ 7, 8**.
-- Every call counts, including client retries **⚠️ OQ 18**.
+- Every call counts, including client retries: there is no idempotency key. A client that retries after a timeout may level up twice.
 - Returns the updated progress.
 - The path is a sub-resource, `level-ups`, named as `coding-standards.md` § Naming does.
 
