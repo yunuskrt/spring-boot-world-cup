@@ -1,5 +1,6 @@
 package com.dreamgames.backendengineeringcasestudy.leaderboard.country;
 
+import com.dreamgames.backendengineeringcasestudy.tournament.TournamentNotFoundException;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

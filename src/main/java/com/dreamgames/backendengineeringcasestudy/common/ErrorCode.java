@@ -10,9 +10,11 @@ public enum ErrorCode {
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "No user exists with this id."),
     TOURNAMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "No tournament exists with this id."),
     GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "No tournament group exists with this id."),
+    PARTICIPATION_NOT_FOUND(HttpStatus.NOT_FOUND, "This user did not enter this tournament."),
     USERNAME_TAKEN(HttpStatus.CONFLICT, "This username is already taken."),
     TOURNAMENT_NOT_ACTIVE(HttpStatus.CONFLICT, "No tournament is running. Entry is open from 00:00 to 20:00 UTC."),
     ALREADY_ENTERED(HttpStatus.CONFLICT, "You have already entered today's tournament."),
+    GROUP_NOT_STARTED(HttpStatus.CONFLICT, "This group has not started, so it has no ranks."),
     LEVEL_TOO_LOW(HttpStatus.UNPROCESSABLE_CONTENT, "Entering a tournament requires level 20."),
     INSUFFICIENT_COINS(HttpStatus.UNPROCESSABLE_CONTENT, "Entering a tournament costs 1000 coins."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");

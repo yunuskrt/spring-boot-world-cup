@@ -4,6 +4,7 @@ import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderb
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 public interface ParticipationRepository extends JpaRepository<Participation, Long> {
 
     boolean existsByTournamentIdAndUserId(long tournamentId, long userId);
+
+    Optional<Participation> findByTournamentIdAndUserId(long tournamentId, long userId);
 
     @Query("SELECT new com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardEntry("
             + "u.id, u.username, p.country, p.score)"

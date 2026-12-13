@@ -57,7 +57,7 @@ Every error response, for every endpoint except `/status`, has this one body:
 | `TOURNAMENT_NOT_ENDED` | 409 | A reward is claimed before its tournament ends (T7) |
 | `NO_REWARD_TO_CLAIM` | 409 | The user's last tournament earned no reward (placed 3rd–5th, group never started, or never entered) **⚠️ OQ 3, 4** |
 | `REWARD_ALREADY_CLAIMED` | 409 | The user's last reward has already been paid |
-| `GROUP_NOT_STARTED` | 409 | A rank is asked for in a group that hasn't begun or never filled **⚠️ OQ 3, 7** |
+| `GROUP_NOT_STARTED` | 409 | A rank is asked for in a group that hasn't begun or never filled |
 | `LEVEL_TOO_LOW` | 422 | The user is below level 20 (T2) |
 | `INSUFFICIENT_COINS` | 422 | The user has fewer than 1,000 coins (T2) |
 | `INTERNAL_ERROR` | 500 | Anything unexpected. The message is generic. |
@@ -123,9 +123,15 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 
 ### 5. Get group rank — `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank`
 
-- Returns the user's rank within their group in **any** tournament, the current one included, past ones served from MySQL **⚠️ OQ 6**.
+- Returns the user's rank within their group in **any** tournament, past ones included. It is the user's position in the group's leaderboard, worked out on every read.
+- Checks run in this order:
+  1. `USER_NOT_FOUND`
+  2. `TOURNAMENT_NOT_FOUND`
+  3. `PARTICIPATION_NOT_FOUND`
+  4. `GROUP_NOT_STARTED`
+- While the tournament runs, the rank is live. It stops changing when scoring stops at 20:00 UTC.
 - Tournaments are named by id. The tournament id comes from the EnterTournament response.
-- A group that hasn't begun has no ranks, which gives `GROUP_NOT_STARTED` **⚠️ OQ 3**.
+- A group that hasn't begun, or never filled, has no ranks. That gives `GROUP_NOT_STARTED`.
 
 ### 6. Get group leaderboard — `GET /api/v1/groups/{groupId}/leaderboard`
 

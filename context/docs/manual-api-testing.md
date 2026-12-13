@@ -248,7 +248,7 @@ Read the scores straight from MySQL: the API never shows `last_scored_at`. Run t
 ```bash
 scores() {
   docker compose exec -T mysqldb mysql -uuser -ppassword mysql-db -N -e \
-    "SELECT user_id, score, last_scored_at FROM participations WHERE user_id IN ($(echo "$@" | tr ' ' ','))" 2>/dev/null
+    "SELECT user_id, score, last_scored_at FROM participations WHERE user_id IN ($(echo "$@" | tr ' ' ','))" 2>/dev/null </dev/null
 }
 for id in $A $S1; do
   for i in $(seq 3); do curl -s -X POST localhost:8080/api/v1/users/$id/level-ups | jq -c '{id, level, coins}'; done
@@ -271,7 +271,7 @@ Run the Phase 07 and 08 sections first, in the same terminal. They leave `$A`'s 
 ```bash
 group_of() {
   docker compose exec -T mysqldb mysql -uuser -ppassword mysql-db -N -e \
-    "SELECT group_id FROM participations WHERE user_id = $1" 2>/dev/null
+    "SELECT group_id FROM participations WHERE user_id = $1" 2>/dev/null </dev/null
 }
 board() { curl -s localhost:8080/api/v1/groups/$1/leaderboard | jq -r '.entries[] | "\(.userId) \(.country) \(.score)"'; }
 up() { for i in $(seq $2); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/$1/level-ups; done; }
@@ -351,17 +351,48 @@ for id in 999999 0 -1 abc; do curl -s -w '  HTTP %{http_code}\n' localhost:8080/
 
 ## Phase 11 — Group Rank
 
+Run the Phase 07 to 10 sections first, once each, in the same terminal. They leave the started group with `$A` on 6 points, `$O1` on 4, `$O2` on 3 and the other two members on 0. `$S1`'s group is still waiting.
+
 ```bash
-curl -s localhost:8080/api/v1/users/1/tournaments/1/rank
+rank() { curl -s -w '  HTTP %{http_code}\n' localhost:8080/api/v1/users/$1/tournaments/$2/rank; }
+O3=$(others | sed -n 3p); O4=$(others | sed -n 4p)
+# a user who never entered
+N=$(awk '{ print $1 }' users.txt | grep -vxF "$(printf '%s\n' $A $S1 $S2 $(others))" | head -1)
+echo "A=$A O1=$O1 O2=$O2 O3=$O3 O4=$O4 N=$N"
+```
+
+### 1. Ranks
+
+```bash
+for id in $A $O1 $O2 $O3 $O4; do rank $id $T; done
+up $O2 4; rank $O2 $T; rank $A $T      # overtakes $A
+board $G
+```
+
+| Step | Expect |
+| --- | --- |
+| The five members | **200** `{userId, tournamentId, groupId, rank, score}`, with ranks **1, 2, 3, 4, 5** and scores **6, 4, 3, 0, 0**. `$O3` and `$O4` are tied on 0, so join order decides. |
+| `$O2` scores 4 more | `$O2` has rank **1** and score **7**, `$A` has rank **2** and score **6** |
+| `board $G` | The same order: `$O2`, `$A`, `$O1`, `$O3`, `$O4` |
+
+### 2. No rank
+
+```bash
+rank $S1 $T                                # waiting group
+rank $N $T                                 # never entered
+rank $A 999999; rank 999999 $T; rank 999999 999999
+for id in 0 -1 abc; do rank $id $T; rank $A $id; done
 ```
 
 | Input | Expect |
 | --- | --- |
-| A user in a started group | **200** `{userId, tournamentId, groupId, rank, score}`, `rank` 1–5, matching the group leaderboard's order |
-| A user in a group that hasn't begun | **409** `GROUP_NOT_STARTED` |
-| A user who didn't enter that tournament | **404** `PARTICIPATION_NOT_FOUND` |
-| An unknown user | **404** `USER_NOT_FOUND` |
+| `$S1`, in a waiting group | **409** `GROUP_NOT_STARTED` |
+| `$N`, who never entered | **404** `PARTICIPATION_NOT_FOUND` |
 | An unknown tournament | **404** `TOURNAMENT_NOT_FOUND` |
+| An unknown user, with a known or an unknown tournament | **404** `USER_NOT_FOUND` |
+| `0`, `-1` or `abc`, for either id | **400** `VALIDATION_FAILED`, `fieldErrors[0].field` is `userId` or `tournamentId` |
+
+A past tournament's rank needs a second day, so it isn't checked by hand. The automated tests cover it.
 
 ## Phase 12 — Tournament Settlement
 

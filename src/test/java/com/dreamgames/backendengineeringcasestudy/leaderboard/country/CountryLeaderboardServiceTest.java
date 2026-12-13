@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.dreamgames.backendengineeringcasestudy.tournament.TournamentNotFoundException;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentRepository;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import java.util.List;

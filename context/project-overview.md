@@ -178,7 +178,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 3. **Groups that never fill.** A group that doesn't get all five countries by 20:00 UTC never begins (T4).
    - **Recommended:** Refund the 1,000 coins to every member. Nobody ranks and nobody gets a reward. The participation counts as settled, so it doesn't block the next entry (T8). The refund happens when the tournament closes or on the user's next request.
-   - **Status:** Open
+   - **Rank decided (Phase 11):** a group that never began has no ranks. Asking for one gets `GROUP_NOT_STARTED` (409).
+   - **Status:** Open (the refund is decided in Phase 12)
 
 4. **"Claim before re-entry" for users with nothing to claim.** T8 blocks entry until the last rewards are claimed, but 3rd–5th place win nothing.
    - **Recommended:** Only 1st and 2nd place have a claimable reward, and only an unclaimed 1st- or 2nd-place reward blocks entry. 3rd–5th place and unfilled groups don't block.
@@ -192,7 +193,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 6. **"Any tournament" in GetGroupRank.** Rank must be available for past tournaments.
    - **Recommended:** Keep every participation and its final score in MySQL for good. A past tournament's rank is computed from MySQL, or stored once when the tournament closes. A cache is never the only copy.
-   - **Status:** Open
+   - **Decided (Phase 11):** participations are kept for good. The rank is computed from the group's five rows on every read, the same way for running and past tournaments.
+   - **Status:** Decided
 
 7. **Level-ups before the group begins.** T5 counts levels only "after the group begins".
    - **Recommended:** Level-ups between entering and the fifth member joining raise level and coins (U5) but add no score. The group's start time is the cutoff.

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
+import com.dreamgames.backendengineeringcasestudy.tournament.TournamentNotFoundException;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import java.util.List;
 import org.junit.jupiter.api.Test;
