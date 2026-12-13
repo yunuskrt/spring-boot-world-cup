@@ -1,5 +1,6 @@
 package com.dreamgames.backendengineeringcasestudy.tournament;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -27,5 +28,9 @@ public final class TournamentSchedule {
     public static boolean isOpen(Instant instant) {
         LocalDate date = dateOf(instant);
         return !instant.isBefore(startOf(date)) && instant.isBefore(endOf(date));
+    }
+
+    public static boolean areResultsFinal(Instant now, Instant endsAt, Duration grace) {
+        return !now.isBefore(endsAt.plus(grace));
     }
 }

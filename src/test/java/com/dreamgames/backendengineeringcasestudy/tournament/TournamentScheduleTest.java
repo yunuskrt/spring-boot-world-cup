@@ -2,6 +2,7 @@ package com.dreamgames.backendengineeringcasestudy.tournament;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,5 +46,19 @@ class TournamentScheduleTest {
 
         assertThat(TournamentSchedule.startOf(day)).isEqualTo(Instant.parse(start));
         assertThat(TournamentSchedule.endOf(day)).isEqualTo(Instant.parse(end));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2026-12-12T19:59:59.999999999Z, false",
+        "2026-12-12T20:00:00Z, false",
+        "2026-12-12T20:00:59.999999999Z, false",
+        "2026-12-12T20:01:00Z, true",
+        "2026-12-13T09:00:00Z, true"
+    })
+    void resultsAreFinalFromTheEndPlusTheGrace(String now, boolean isFinal) {
+        assertThat(TournamentSchedule.areResultsFinal(
+                        Instant.parse(now), Instant.parse("2026-12-12T20:00:00Z"), Duration.ofMinutes(1)))
+                .isEqualTo(isFinal);
     }
 }

@@ -15,6 +15,7 @@ Flows and rules come from `project-overview.md`. **⚠️ OQ n** marks a choice 
 - `Country` is a JSON string, one of: `TURKEY`, `UNITED_STATES`, `UNITED_KINGDOM`, `FRANCE`, `GERMANY`.
 - Leaderboards are sorted by score, highest first. In a group, equal scores are ordered by who reached the score first (earlier `last_scored_at`), then by join order. Ranks start at 1 and follow the same order. Countries with equal totals follow the order of `Country` above.
 - "Real-time" means every read reflects all level-ups committed before it. There is no push.
+- Results are final at 20:00 UTC plus a grace period of 1 minute (`worldcup.tournament.results-grace`). A level-up or entry that read the clock before 20:00 can still commit just after it, but never more than 10 seconds later: those writes time out. Nothing that treats results as final (refunds, claims) runs before 20:01 UTC.
 
 ## Error shape
 
@@ -54,7 +55,7 @@ Every error response, for every endpoint except `/status`, has this one body:
 | `TOURNAMENT_NOT_ACTIVE` | 409 | Entry attempted outside 00:00–20:00 UTC |
 | `ALREADY_ENTERED` | 409 | The user is already in a group of the current tournament |
 | `UNCLAIMED_REWARD` | 409 | The user has an unclaimed reward from their last tournament (T8) **⚠️ OQ 4** |
-| `TOURNAMENT_NOT_ENDED` | 409 | A reward is claimed before its tournament ends (T7) |
+| `TOURNAMENT_NOT_ENDED` | 409 | A reward is claimed before its tournament's results are final, at 20:01 UTC (T7) |
 | `NO_REWARD_TO_CLAIM` | 409 | The user's last tournament earned no reward (placed 3rd–5th, group never started, or never entered) **⚠️ OQ 3, 4** |
 | `REWARD_ALREADY_CLAIMED` | 409 | The user's last reward has already been paid |
 | `GROUP_NOT_STARTED` | 409 | A rank is asked for in a group that hasn't begun or never filled |
@@ -106,6 +107,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   - the user goes into a group with no one from their country yet (T3): the oldest such group, or a new one;
   - the response is `201` with that group's leaderboard. A group still waiting for players has `startedAt: null`, and every member has score 0.
 - A failed entry takes no coins.
+- A group whose fifth member joins at or after 20:00 UTC never starts. It has no ranks and no rewards.
 - The path is user-scoped because the user is the actor **⚠️ OQ 17**. The alternative is `POST /api/v1/tournaments/current/entries` with `userId` in the body.
 
 ### 4. Claim reward — `POST /api/v1/users/{userId}/reward-claims`
@@ -129,7 +131,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   2. `TOURNAMENT_NOT_FOUND`
   3. `PARTICIPATION_NOT_FOUND`
   4. `GROUP_NOT_STARTED`
-- While the tournament runs, the rank is live. It stops changing when scoring stops at 20:00 UTC.
+- While the tournament runs, the rank is live. Scoring stops at 20:00 UTC, and the rank is final from 20:01 UTC (see Conventions).
 - Tournaments are named by id. The tournament id comes from the EnterTournament response.
 - A group that hasn't begun, or never filled, has no ranks. That gives `GROUP_NOT_STARTED`.
 

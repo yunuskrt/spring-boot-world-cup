@@ -1,6 +1,7 @@
 package com.dreamgames.backendengineeringcasestudy.tournament.entry;
 
 import com.dreamgames.backendengineeringcasestudy.common.ErrorCode;
+import com.dreamgames.backendengineeringcasestudy.common.TransactionTimeouts;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentInfo;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.Matchmaker;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.ParticipationRepository;
@@ -25,7 +26,7 @@ public class EntryRegistrar {
         this.matchmaker = matchmaker;
     }
 
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = TransactionTimeouts.WRITE_SECONDS)
     public long register(long userId, TournamentInfo tournament) {
         // the user lock serializes one user's entries before any check runs
         User user = userRepository.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);

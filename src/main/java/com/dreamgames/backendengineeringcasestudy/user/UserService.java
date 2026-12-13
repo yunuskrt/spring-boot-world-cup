@@ -1,5 +1,6 @@
 package com.dreamgames.backendengineeringcasestudy.user;
 
+import com.dreamgames.backendengineeringcasestudy.common.TransactionTimeouts;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentScorer;
 import java.util.random.RandomGenerator;
 import org.hibernate.exception.ConstraintViolationException;
@@ -39,7 +40,7 @@ public class UserService {
     }
 
     // read committed: no gap lock on participations for users not entered
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = TransactionTimeouts.WRITE_SECONDS)
     public UserProgressResponse levelUp(long userId) {
         if (userRepository.levelUp(userId, User.LEVEL_UP_COINS) == 0) {
             throw new UserNotFoundException();

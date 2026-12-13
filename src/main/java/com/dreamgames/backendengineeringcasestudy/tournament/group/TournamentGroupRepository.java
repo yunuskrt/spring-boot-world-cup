@@ -27,6 +27,7 @@ public interface TournamentGroupRepository extends JpaRepository<TournamentGroup
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE TournamentGroup g SET g.startedAt = :now"
-            + " WHERE g.id = :groupId AND g.memberCount = :size AND g.startedAt IS NULL")
+            + " WHERE g.id = :groupId AND g.memberCount = :size AND g.startedAt IS NULL"
+            + " AND EXISTS (SELECT 1 FROM Tournament t WHERE t.id = g.tournamentId AND t.endsAt > :now)")
     int markStarted(@Param("groupId") long groupId, @Param("now") Instant now, @Param("size") int size);
 }

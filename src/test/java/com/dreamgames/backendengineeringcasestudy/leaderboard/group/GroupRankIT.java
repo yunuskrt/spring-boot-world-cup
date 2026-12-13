@@ -111,6 +111,7 @@ class GroupRankIT {
     @Test
     void aPastTournamentKeepsItsOwnRank() {
         long pastGroup = join(yesterday, 5);
+        startedDuringItsTournament(pastGroup);
         setScore(yesterday, user(1), 1, NINE);
         setScore(yesterday, user(2), 8, NINE);
         setScore(yesterday, user(3), 5, NINE);
@@ -166,6 +167,14 @@ class GroupRankIT {
             groupId = matchmaker.join(tournamentId, member.getId(), member.getCountry());
         }
         return groupId;
+    }
+
+    // filled today, after yesterday's end, so the group needs a past start
+    private void startedDuringItsTournament(long groupId) {
+        jdbcTemplate.update(
+                "UPDATE tournament_groups g JOIN tournaments t ON t.id = g.tournament_id"
+                        + " SET g.started_at = TIMESTAMP(t.tournament_date, '08:00:00') WHERE g.id = ?",
+                groupId);
     }
 
     private void setScore(long tournamentId, User member, int score, String time) {

@@ -32,3 +32,4 @@ Not Started
 - Phase 09 — Group Leaderboard: real-time GET, ties to first to reach score
 - Phase 10 — Country Leaderboard: real-time totals, sharded counters
 - Phase 11 — Group Rank: rank in any tournament, computed from the group
+- Phase 12a — Final Results: 20:01 grace, 10 s write timeout, no late start

@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.common.TransactionTimeouts;
 import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardEntry;
 import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardResponse;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.User;
 import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -28,6 +30,8 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -52,6 +56,9 @@ class EnterTournamentIT {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private long tournamentId;
     private int userSequence;
@@ -179,6 +186,50 @@ class EnterTournamentIT {
                 .isEqualTo(10);
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE coins = ?", Integer.class, AFTER_FEE))
                 .isEqualTo(50);
+    }
+
+    @Test
+    void anEntryBlockedPastTheWriteTimeoutFailsAndTakesNoFee() throws Exception {
+        User user = newUser(Country.GERMANY, 20, STARTING_COINS);
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> holder =
+                    executor.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+                        jdbcTemplate.queryForObject(
+                                "SELECT id FROM users WHERE id = ? FOR UPDATE", Long.class, user.getId());
+                        locked.countDown();
+                        awaitQuietly(release);
+                    }));
+            assertThat(locked.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+            long started = System.nanoTime();
+            enter(user.getId()).expectStatus().is5xxServerError();
+            Duration waited = Duration.ofNanos(System.nanoTime() - started);
+
+            release.countDown();
+            holder.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            // MySQL alone would wait 50 s for the row lock
+            assertThat(waited)
+                    .isBetween(
+                            Duration.ofSeconds(TransactionTimeouts.WRITE_SECONDS - 1),
+                            Duration.ofSeconds(TransactionTimeouts.WRITE_SECONDS + 5));
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+
+        assertThat(coinsOf(user)).isEqualTo(STARTING_COINS);
+        assertThat(participationsOf(user)).isZero();
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private GroupLeaderboardResponse enterExpectingCreated(User user) {

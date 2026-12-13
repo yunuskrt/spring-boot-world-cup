@@ -445,7 +445,6 @@ Run the whole Postman collection on a fresh stack (`docker compose down`, then `
 
 The tournament runs 00:00–20:00 UTC, which is **03:00–23:00 Turkey time (UTC+3)**.
 
-To test what happens after the tournament ends (Phases 07, 08, 12, 13), either:
+Results are final at **20:01 UTC (23:01 Turkey time)**: 20:00 plus a 1-minute grace period, so level-ups and entries that started just before 20:00 have finished.
 
-- test after 23:00 Turkey time;
-- or decide in the Phase 12 spec whether to add a way to pin the clock for local runs, for example a `dev` profile with a fixed `Clock`. That would be a new feature, so it isn't planned yet.
+There is no way to pin the clock for local runs, and none is planned (Phase 12a decided against it). The automated tests prove the behaviour at and after 20:00 with a fixed `Clock`. To check it by hand (Phases 07, 08, 12, 13), test after 23:01 Turkey time.

@@ -1,10 +1,14 @@
 package com.dreamgames.backendengineeringcasestudy.tournament.group;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.common.BusinessException;
+import com.dreamgames.backendengineeringcasestudy.common.ErrorCode;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupRankService;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.User;
@@ -39,6 +43,9 @@ class MatchmakerIT {
 
     @Autowired
     private TournamentService tournamentService;
+
+    @Autowired
+    private GroupRankService groupRankService;
 
     @Autowired
     private UserRepository userRepository;
@@ -131,6 +138,50 @@ class MatchmakerIT {
 
         assertThat(groupCount()).isEqualTo(7);
         assertGroupInvariants();
+    }
+
+    @Test
+    void aGroupFilledAtTheTournamentsEndNeverStarts() {
+        long ended = tournamentEndingAt("2026-12-10", "2026-12-12 10:15:30");
+        List<User> members = new ArrayList<>();
+        long groupId = fillGroup(ended, members);
+
+        assertThat(group(groupId)).containsEntry("member_count", 5);
+        assertThat(group(groupId).get("started_at")).isNull();
+        assertThatThrownBy(() -> groupRankService.rankOf(members.get(4).getId(), ended))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.GROUP_NOT_STARTED));
+    }
+
+    @Test
+    void aGroupFilledJustBeforeTheTournamentsEndStarts() {
+        long ending = tournamentEndingAt("2026-12-10", "2026-12-12 10:15:30.000001");
+        List<User> members = new ArrayList<>();
+        long groupId = fillGroup(ending, members);
+
+        assertThat(group(groupId)).containsEntry("started_at", "2026-12-12 10:15:30.000000");
+        assertThat(groupRankService.rankOf(members.get(4).getId(), ending).rank())
+                .isEqualTo(5);
+    }
+
+    private long tournamentEndingAt(String date, String endsAt) {
+        jdbcTemplate.update(
+                "INSERT INTO tournaments (tournament_date, starts_at, ends_at) VALUES (?, ?, ?)",
+                date,
+                date + " 00:00:00",
+                endsAt);
+        return jdbcTemplate.queryForObject("SELECT id FROM tournaments WHERE tournament_date = ?", Long.class, date);
+    }
+
+    private long fillGroup(long tournament, List<User> members) {
+        long groupId = 0;
+        for (Country country : Country.values()) {
+            User member = newUser(country);
+            groupId = matchmaker.join(tournament, member.getId(), country);
+            members.add(member);
+        }
+        return groupId;
     }
 
     private long join(User user) {

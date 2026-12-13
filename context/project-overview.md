@@ -122,7 +122,7 @@ The brief targets **tens of millions of daily players** and grades "consideratio
 - **Group start.** The group's start time is set exactly once, when the fifth member joins. Level-ups racing with that moment are either counted or not, never half-applied.
 - **Claim reward.** A reward is paid at most once, even if claim requests arrive in parallel.
 - **Leaderboards.** Real-time reads at high load, with no full-table scan per request. Every column a hot-path query filters, joins or sorts on is indexed.
-- **Tournament boundaries.** Behaviour exactly at 00:00 and 20:00 UTC is defined and tested with a fixed `Clock`.
+- **Tournament boundaries.** Behaviour exactly at 00:00 and 20:00 UTC is defined and tested with a fixed `Clock`. Level-ups and entries time out after 10 seconds, so none commits later than 20:00:10. Results are final only after a 1-minute grace period, at 20:01 UTC (Phase 12a).
 
 ## 🛠️ Tech Stack
 
