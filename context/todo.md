@@ -16,7 +16,7 @@ This todo file is for developer-side use.
 - [x] **Phase 06 — Tournament Lifecycle**: Daily 00:00–20:00 UTC window from the Clock, tournament rows.
 - [x] **Phase 07 — Enter Tournament & Matchmaking**: Level ≥ 20, 1,000-coin fee, one-per-country groups.
 - [x] **Phase 08 — Tournament Scoring**: Level-ups add 1 score once the group has begun, until 20:00 UTC.
-- [ ] **Phase 09 — Group Leaderboard**: Real-time group ranking with the tie rule; EnterTournament returns it.
+- [x] **Phase 09 — Group Leaderboard**: Real-time group ranking with the tie rule; EnterTournament returns it.
 - [ ] **Phase 10 — Country Leaderboard**: Real-time per-tournament totals for all five countries.
 - [ ] **Phase 11 — Group Rank**: A user's rank in any tournament, past ones served from MySQL.
 - [ ] **Phase 12 — Tournament Settlement**: Freeze final scores and ranks at 20:00; unfilled-group handling.
@@ -30,6 +30,6 @@ This todo file is for developer-side use.
 
 Not phases yet — promoted into the list above only when scoped.
 
-- **Redis leaderboards** (Open Question 9): its own phase before Phase 09, with its container and init script.
+- **Redis leaderboards** (Open Question 9): its own phase before Phase 10, with its container and init script.
 - **Idempotent level-ups** (Open Question 18): an idempotency key on UpdateLevel for client retries.
 - **Authentication** (Open Question 17): tokens instead of a bare user id in the path.

@@ -173,7 +173,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 2. **Ties in a group.** The brief doesn't say who ranks higher when scores are equal, and that decides who gets the 10,000 and 5,000 coins.
    - **Recommended:** Higher score first. On equal scores, whoever reached that score first ranks higher. This needs the time of each user's last score change. The same order is used for leaderboards, ranks and rewards.
    - **Timestamp decided (Phase 08):** `participations.last_scored_at`, set by the statement that adds each point. Order: score, then `last_scored_at` (earlier first), then join order.
-   - **Status:** Open (the ordering is applied in Phase 09)
+   - **Decided (Phase 09):** as recommended. Applied in SQL, by the `ORDER BY` of the group leaderboard query. Ranks and rewards read their position from the same order.
+   - **Status:** Decided
 
 3. **Groups that never fill.** A group that doesn't get all five countries by 20:00 UTC never begins (T4).
    - **Recommended:** Refund the 1,000 coins to every member. Nobody ranks and nobody gets a reward. The participation counts as settled, so it doesn't block the next entry (T8). The refund happens when the tournament closes or on the user's next request.
@@ -205,7 +206,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 9. **Where real-time leaderboards are read from.** The brief welcomes an extra data source "if it helps to have better performance".
    - **Recommended:** MySQL is the record. Redis sorted sets serve group and country leaderboards in real time, with a container and init script added to Docker Compose. If Redis is lost, the leaderboards are rebuilt from MySQL. Before committing to it, compare with a MySQL-only design (indexed queries on a group's five rows, plus a per-country score counter), e.g. via `/research`.
-   - **Status:** Open
+   - **Group leaderboard decided (Phase 09):** MySQL only: an indexed query on the group's five rows, with no cache.
+   - **Status:** Open (Phase 10 decides the country leaderboard)
 
 10. **Matchmaking order.** The brief says groups form "when five users from different countries are matched" but not how.
     - **Recommended:** A user joins the oldest group of the current tournament that has no one from their country yet. If there is none, a new group is opened. The group begins when its fifth member joins.
@@ -239,7 +241,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 14. **How requests name a tournament and a group.** GetGroupRank, GetGroupLeaderboard and GetCountryLeaderboard all target "a tournament" or "a tournament group".
     - **Recommended:** Tournaments and groups are named by their server-assigned ids. GetGroupRank takes a user id and a tournament id. The EnterTournament response includes the tournament id and group id so the client can follow up.
-    - **Status:** Open
+    - **Decided (Phase 09):** as recommended.
+    - **Status:** Decided
 
 15. **The country leaderboard's scope and empty countries.** It is "for a tournament", but the brief doesn't say if it covers all groups or only started ones.
     - **Recommended:** Sum the scores of users in every started group of that tournament. Always list all five countries, with 0 for a country with no score.
@@ -261,7 +264,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 19. **What "real-time" means.** It could mean pushing updates to clients or just always-fresh reads.
     - **Recommended:** Pull over REST: every leaderboard read reflects all level-ups committed before it, with no stale snapshot. No WebSocket or push.
-    - **Status:** Open
+    - **Decided (Phase 09):** as recommended.
+    - **Status:** Decided
 
 ## 🙅 Non-goals
 

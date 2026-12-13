@@ -16,7 +16,7 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
     @Query("SELECT new com.dreamgames.backendengineeringcasestudy.leaderboard.GroupLeaderboardEntry("
             + "u.id, u.username, p.country, p.score)"
             + " FROM Participation p JOIN User u ON u.id = p.userId"
-            + " WHERE p.groupId = :groupId ORDER BY p.score DESC, p.id")
+            + " WHERE p.groupId = :groupId ORDER BY p.score DESC, p.lastScoredAt, p.id")
     List<GroupLeaderboardEntry> findGroupEntries(@Param("groupId") long groupId);
 
     @Modifying

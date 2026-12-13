@@ -21,7 +21,7 @@ public class GroupLeaderboardService {
     // one snapshot, so startedAt and the entries agree
     @Transactional(readOnly = true)
     public GroupLeaderboardResponse leaderboardOf(long groupId) {
-        TournamentGroup group = groupRepository.findById(groupId).orElseThrow();
+        TournamentGroup group = groupRepository.findById(groupId).orElseThrow(GroupNotFoundException::new);
         return new GroupLeaderboardResponse(
                 group.getTournamentId(),
                 groupId,

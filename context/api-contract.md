@@ -13,8 +13,8 @@ Flows and rules come from `project-overview.md`. **⚠️ OQ n** marks a choice 
 - The user acting is named by `{userId}` in the path. There is no authentication **⚠️ OQ 17**.
 - The server is authoritative. No request carries a level, coins, score, rank, reward, country or time. Endpoints with no request body take none.
 - `Country` is a JSON string, one of: `TURKEY`, `UNITED_STATES`, `UNITED_KINGDOM`, `FRANCE`, `GERMANY`.
-- Leaderboards are sorted by score, highest first. Equal scores are ordered by who reached the score first (earlier `last_scored_at`), then by join order **⚠️ OQ 2**. Ranks start at 1 and follow the same order.
-- "Real-time" means every read reflects all level-ups committed before it. There is no push **⚠️ OQ 19**.
+- Leaderboards are sorted by score, highest first. Equal scores are ordered by who reached the score first (earlier `last_scored_at`), then by join order. Ranks start at 1 and follow the same order.
+- "Real-time" means every read reflects all level-ups committed before it. There is no push.
 
 ## Error shape
 
@@ -118,19 +118,20 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   3. `TOURNAMENT_NOT_ENDED`
   4. `NO_REWARD_TO_CLAIM` (placed 3rd–5th, or the group never started) **⚠️ OQ 3**
   5. `REWARD_ALREADY_CLAIMED`
-- On success it pays 10,000 coins for 1st place or 5,000 for 2nd (G4) and returns the updated progress. Rank follows the tie rule **⚠️ OQ 2**.
+- On success it pays 10,000 coins for 1st place or 5,000 for 2nd (G4) and returns the updated progress. Rank follows the tie rule in Conventions.
 - Of several parallel claims, exactly one pays. The others get `REWARD_ALREADY_CLAIMED`.
 
 ### 5. Get group rank — `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank`
 
 - Returns the user's rank within their group in **any** tournament, the current one included, past ones served from MySQL **⚠️ OQ 6**.
-- Tournaments are named by id **⚠️ OQ 14**. The tournament id comes from the EnterTournament response.
+- Tournaments are named by id. The tournament id comes from the EnterTournament response.
 - A group that hasn't begun has no ranks, which gives `GROUP_NOT_STARTED` **⚠️ OQ 3**.
 
 ### 6. Get group leaderboard — `GET /api/v1/groups/{groupId}/leaderboard`
 
 - One group's leaderboard, real-time (G1–G3).
-- Groups are named by their id **⚠️ OQ 14**. The group id comes from the EnterTournament response.
+- A group still waiting for players returns `200` with `startedAt: null` and every score 0.
+- Groups are named by their id. The group id comes from the EnterTournament response.
 - Groups have their own top-level path because a group id is unique on its own. Nesting it under the tournament would add nothing.
 
 ### 7. Get country leaderboard — `GET /api/v1/tournaments/{tournamentId}/country-leaderboard`
@@ -138,7 +139,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 - Per-tournament country totals, real-time (C1–C5).
 - It sums the scores of the users in every started group of that tournament **⚠️ OQ 15**.
 - It always lists all five countries, with 0 for a country with no score **⚠️ OQ 15**.
-- The tournament is named by id **⚠️ OQ 14**.
+- The tournament is named by id.
 - A day nobody entered may have no tournament row, which gives `TOURNAMENT_NOT_FOUND`.
 
 ### Starter — `GET /status`
@@ -173,8 +174,8 @@ Returned by endpoints 3 and 6.
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `tournamentId` | `long` | **⚠️ OQ 14** |
-| `groupId` | `long` | **⚠️ OQ 14** |
+| `tournamentId` | `long` | |
+| `groupId` | `long` | |
 | `startedAt` | `Instant` | When the fifth member joined. `null` while the group is waiting. |
 | `entries` | `List<GroupLeaderboardEntry>` | 1–5 entries, sorted as in Conventions |
 
@@ -194,7 +195,7 @@ Returned by endpoints 3 and 6.
 | `userId` | `long` | |
 | `tournamentId` | `long` | |
 | `groupId` | `long` | |
-| `rank` | `int` | 1–5, by the tie rule **⚠️ OQ 2** |
+| `rank` | `int` | 1–5, by the tie rule in Conventions |
 | `score` | `int` | The user's tournament score. Final once the tournament ends. |
 
 ### `CountryLeaderboardResponse`

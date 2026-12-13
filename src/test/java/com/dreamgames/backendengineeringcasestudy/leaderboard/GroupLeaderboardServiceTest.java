@@ -1,7 +1,9 @@
 package com.dreamgames.backendengineeringcasestudy.leaderboard;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.dreamgames.backendengineeringcasestudy.tournament.group.ParticipationRepository;
@@ -30,5 +32,13 @@ class GroupLeaderboardServiceTest {
 
         assertThat(service.leaderboardOf(GROUP_ID))
                 .isEqualTo(new GroupLeaderboardResponse(TOURNAMENT_ID, GROUP_ID, null, entries));
+    }
+
+    @Test
+    void unknownGroupThrowsGroupNotFoundAndReadsNoEntries() {
+        when(groupRepository.findById(GROUP_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.leaderboardOf(GROUP_ID)).isInstanceOf(GroupNotFoundException.class);
+        verifyNoInteractions(participationRepository);
     }
 }

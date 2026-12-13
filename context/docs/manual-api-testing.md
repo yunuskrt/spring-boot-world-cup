@@ -4,7 +4,7 @@ What to check by hand after each phase: which endpoint, what to send, and what t
 
 The endpoints and error codes come from `context/api-contract.md`. If the contract changes, this file changes with it. The automated tests stay the real proof; these checks show the running app behaves the same way.
 
-Some expectations rest on Open Questions in `project-overview.md` that are still open (ties, unfilled groups, scoring before the group begins or after 20:00 UTC). They hold only if those questions are decided as recommended. Update this file when a phase spec decides otherwise.
+Some expectations rest on Open Questions in `project-overview.md` that are still open (unfilled groups, claiming before re-entry, which groups the country leaderboard counts). They hold only if those questions are decided as recommended. Update this file when a phase spec decides otherwise.
 
 ## Setup
 
@@ -30,7 +30,7 @@ docker compose down               # stop the stack
 | **05 Update Level** | **Yes**, plus a parallel test | `POST /api/v1/users/{id}/level-ups` |
 | 06 Tournament Lifecycle | No | It's internal. You'll see it work through Phase 07. |
 | **07 Enter Tournament & Matchmaking** | **Yes** | `POST /api/v1/users/{id}/tournament-entries` |
-| 08 Tournament Scoring | Yes, through Phase 09 | Scores rise only once the group has begun |
+| **08 Tournament Scoring** | **Yes** | Level-ups add score only once the group has begun |
 | **09 Group Leaderboard** | **Yes** | `GET /api/v1/groups/{groupId}/leaderboard` |
 | **10 Country Leaderboard** | **Yes** | `GET /api/v1/tournaments/{tournamentId}/country-leaderboard` |
 | **11 Group Rank** | **Yes** | `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank` |
@@ -232,38 +232,74 @@ Expect **1 × 201** and **9 × 409**, then **4500**: 5,475 − 1,000 + 25, the f
 
 ## Phase 08 — Tournament Scoring
 
-The group leaderboard endpoint comes in Phase 09, so read scores straight from MySQL. Run the Phase 07 section first, in the same terminal: it leaves `$A`'s group started and `$S1`'s group waiting.
+Read the scores straight from MySQL: the API never shows `last_scored_at`. Run the Phase 07 section first, in the same terminal and from the project folder: it leaves `$A`'s group started and `$S1`'s group waiting.
 
 ```bash
 scores() {
   docker compose exec -T mysqldb mysql -uuser -ppassword mysql-db -N -e \
     "SELECT user_id, score, last_scored_at FROM participations WHERE user_id IN ($(echo "$@" | tr ' ' ','))" 2>/dev/null
 }
-for i in $(seq 3); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/$A/level-ups; done
-for i in $(seq 3); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/$S1/level-ups; done
+for id in $A $S1; do
+  for i in $(seq 3); do curl -s -X POST localhost:8080/api/v1/users/$id/level-ups | jq -c '{id, level, coins}'; done
+done
 scores $A $S1
 ```
 
 | Situation | Expect |
 | --- | --- |
-| `$A`: 3 level-ups in a started group | score **3**, `last_scored_at` set |
-| `$S1`: 3 level-ups in a waiting group | score **0**, `last_scored_at` `NULL` |
-| Either user | level and coins still rise by 1 and 25 per call |
+| `$A`'s 3 level-ups | levels **24, 25, 26** and coins **4575, 4600, 4625** |
+| `$S1`'s 3 level-ups | levels **21, 22, 23** and coins **4500, 4525, 4550**: they rise even though the group is waiting |
+| `scores`: `$A`, in a started group | score **3**, `last_scored_at` set |
+| `scores`: `$S1`, in a waiting group | score **0**, `last_scored_at` `NULL` |
 | Level-up at or after 20:00 UTC | Level and coins rise, the score doesn't (see [Time](#time); the automated tests cover it) |
 
 ## Phase 09 — Group Leaderboard
 
+Run the Phase 07 and 08 sections first, in the same terminal. They leave `$A`'s group started, with `$A` on 3 points and the other four members on 0, and `$S1`'s group waiting.
+
 ```bash
-curl -s localhost:8080/api/v1/groups/1/leaderboard
+group_of() {
+  docker compose exec -T mysqldb mysql -uuser -ppassword mysql-db -N -e \
+    "SELECT group_id FROM participations WHERE user_id = $1" 2>/dev/null
+}
+board() { curl -s localhost:8080/api/v1/groups/$1/leaderboard | jq -r '.entries[] | "\(.userId) \(.country) \(.score)"'; }
+up() { for i in $(seq $2); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/$1/level-ups; done; }
+
+G=$(group_of $A); W=$(group_of $S1)
+O1=$(others | sed -n 1p); O2=$(others | sed -n 2p)
+echo "group=$G waiting=$W A=$A O1=$O1 O2=$O2"
+```
+
+### 1. Order and ties
+
+```bash
+curl -s localhost:8080/api/v1/groups/$G/leaderboard | jq
+up $O2 3; board $G; echo      # ties with $A on 3
+up $O1 4; board $G; echo      # takes the lead with 4
+up $A 1;  board $G            # ties with $O1 on 4
+```
+
+| Step | Expect |
+| --- | --- |
+| First read | **200**, `startedAt` set, 5 entries: `$A` with 3, then the others with 0 in join order |
+| `$O2` reaches 3 | `$A` 3, `$O2` 3: `$A` got there first |
+| `$O1` reaches 4 | `$O1` 4, `$A` 3, `$O2` 3 |
+| `$A` reaches 4 | `$O1` 4, `$A` 4, `$O2` 3: `$O1` got there first, even though `$A` joined the group earlier |
+
+Each read comes right after the level-ups and already shows them.
+
+### 2. Waiting group and errors
+
+```bash
+curl -s localhost:8080/api/v1/groups/$W/leaderboard | jq
+for id in 999999 0 -1 abc; do curl -s -w '  HTTP %{http_code}\n' localhost:8080/api/v1/groups/$id/leaderboard; done
 ```
 
 | Input | Expect |
 | --- | --- |
-| A started group, members levelled up different numbers of times | **200**, entries sorted by score, highest first. New scores show up right away. |
-| Two members with equal scores | Whoever reached that score first is listed first |
-| A group still waiting | **200**, `startedAt: null`, every score 0 |
+| `$W`, the waiting group | **200**, `startedAt: null`, every score 0 |
 | `999999` | **404** `GROUP_NOT_FOUND` |
-| `0` or `abc` | **400** `VALIDATION_FAILED` |
+| `0`, `-1` or `abc` | **400** `VALIDATION_FAILED`, `fieldErrors[0].field = "groupId"` |
 
 ## Phase 10 — Country Leaderboard
 

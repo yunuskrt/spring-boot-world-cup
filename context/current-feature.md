@@ -29,3 +29,4 @@ Not Started
 - Phase 07a — Groups & Matchmaking: country lock rows, race-safe joins
 - Phase 07b — Enter Tournament: user lock, fee once, 201 group leaderboard
 - Phase 08 — Tournament Scoring: atomic +1 score once started, before 20:00
+- Phase 09 — Group Leaderboard: real-time GET, ties to first to reach score
