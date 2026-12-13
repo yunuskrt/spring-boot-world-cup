@@ -14,6 +14,9 @@ import static org.mockito.Mockito.when;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.FeeRefunder;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentScorer;
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.Random;
 import org.hibernate.exception.ConstraintViolationException;
@@ -27,6 +30,7 @@ class UserServiceTest {
 
     private static final long SEED = 42;
     private static final long GENERATED_ID = 7;
+    private static final Instant NOW = Instant.parse("2026-12-12T10:15:30Z");
 
     private UserRepository userRepository;
     private TournamentScorer tournamentScorer;
@@ -38,7 +42,8 @@ class UserServiceTest {
         userRepository = mock(UserRepository.class);
         tournamentScorer = mock(TournamentScorer.class);
         feeRefunder = mock(FeeRefunder.class);
-        userService = new UserService(userRepository, new Random(SEED), tournamentScorer, feeRefunder);
+        userService = new UserService(
+                userRepository, new Random(SEED), tournamentScorer, feeRefunder, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -106,7 +111,7 @@ class UserServiceTest {
 
         InOrder order = inOrder(userRepository, feeRefunder, tournamentScorer);
         order.verify(userRepository).levelUp(GENERATED_ID, User.LEVEL_UP_COINS);
-        order.verify(feeRefunder).refundPending(GENERATED_ID);
+        order.verify(feeRefunder).refundPending(GENERATED_ID, NOW);
         order.verify(userRepository).findById(GENERATED_ID);
         order.verify(tournamentScorer).recordLevelUp(GENERATED_ID, 21);
     }

@@ -70,7 +70,7 @@ Copied from the brief. The numbers are exact.
 
   On success it takes the 1,000-coin fee and puts the user in a group that has no one yet from their country (T2, T3, T8). It returns the **current group leaderboard**.
 - **Group start.** A group begins when it has five users, one from each of the five countries (T4). Scores count only from that moment (T5).
-- **Claim reward** (ClaimRewardRequest). After the tournament ends, the user claims the reward for their final rank in their group: 10,000 coins for 1st, 5,000 coins for 2nd (T7, G4). Returns the **updated progress**. A reward can be claimed at most once.
+- **Claim reward** (ClaimRewardRequest). Once results are final (20:01 UTC), the user claims the reward for their final rank in their group: 10,000 coins for 1st, 5,000 coins for 2nd (T7, G4). Every place in a started group claims; 3rd to 5th get no coins. A claim also pays a pending refund from an unfilled group (Open Question 3). Returns the **updated progress**. A reward can be claimed at most once.
 - **Get group rank** (GetGroupRankRequest). Returns the player's rank in their group for **any** tournament, past ones included.
 - Edge cases: entering outside 00:00–20:00 UTC, entering twice, a group that never fills, tied scores, users who place 3rd–5th (see Open Questions).
 
@@ -235,7 +235,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
       - Scoring (Phase 08): one atomic `UPDATE … JOIN` that adds the point only when the group has started, in the level-up's transaction (read committed).
       - Country totals (Phase 10): one atomic upsert (`score = score + 1`) on one of 16 counter rows per country, in the level-up's transaction, as its last lock.
       - Refunds (Phase 12b): one multi-table `UPDATE` that adds the fee and sets `refunded_at` only while it is `NULL`, after the user row lock, in the level-up's or entry's transaction.
-    - **Status:** Open (claims are decided in Phase 13)
+      - Claims (Phase 13a): user row lock, then one multi-table `UPDATE` that adds the reward and sets `reward_claimed_at` only while it is `NULL`.
+    - **Status:** Decided
 
 12. **Entering the same tournament twice.**
     - **Recommended:** A user can be in at most one group per tournament, enforced with a unique key. A second entry is rejected with a typed error (e.g. `ALREADY_ENTERED`, HTTP 409) and no fee is taken.

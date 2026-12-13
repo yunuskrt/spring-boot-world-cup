@@ -41,6 +41,9 @@ public class Participation {
     @Column(name = "refunded_at")
     private Instant refundedAt;
 
+    @Column(name = "reward_claimed_at")
+    private Instant rewardClaimedAt;
+
     protected Participation() {}
 
     public Participation(long tournamentId, long groupId, long userId, Country country) {
@@ -80,5 +83,9 @@ public class Participation {
 
     public Instant getRefundedAt() {
         return refundedAt;
+    }
+
+    public Instant getRewardClaimedAt() {
+        return rewardClaimedAt;
     }
 }

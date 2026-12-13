@@ -9,6 +9,7 @@ import com.dreamgames.backendengineeringcasestudy.tournament.group.Participation
 import com.dreamgames.backendengineeringcasestudy.user.User;
 import com.dreamgames.backendengineeringcasestudy.user.UserNotFoundException;
 import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
+import java.time.Clock;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,23 +21,26 @@ public class EntryRegistrar {
     private final ParticipationRepository participationRepository;
     private final Matchmaker matchmaker;
     private final FeeRefunder feeRefunder;
+    private final Clock clock;
 
     public EntryRegistrar(
             UserRepository userRepository,
             ParticipationRepository participationRepository,
             Matchmaker matchmaker,
-            FeeRefunder feeRefunder) {
+            FeeRefunder feeRefunder,
+            Clock clock) {
         this.userRepository = userRepository;
         this.participationRepository = participationRepository;
         this.matchmaker = matchmaker;
         this.feeRefunder = feeRefunder;
+        this.clock = clock;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, timeout = TransactionTimeouts.WRITE_SECONDS)
     public long register(long userId, TournamentInfo tournament) {
         // the user lock serializes one user's entries before any check runs
         User user = userRepository.findByIdForUpdate(userId).orElseThrow(UserNotFoundException::new);
-        long refunded = feeRefunder.refundPending(userId);
+        long refunded = feeRefunder.refundPending(userId, clock.instant());
         if (participationRepository.existsByTournamentIdAndUserId(tournament.id(), userId)) {
             throw new EntryRejectedException(ErrorCode.ALREADY_ENTERED);
         }

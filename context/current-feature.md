@@ -34,3 +34,4 @@ Not Started
 - Phase 11 — Group Rank: rank in any tournament, computed from the group
 - Phase 12a — Final Results: 20:01 grace, 10 s write timeout, no late start
 - Phase 12b — Unfilled Group Refunds: fee back on next level-up or entry
+- Phase 13a — Claim Reward: 10k/5k once from 20:01, every place claims

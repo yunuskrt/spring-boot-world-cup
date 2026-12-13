@@ -18,8 +18,10 @@ import com.dreamgames.backendengineeringcasestudy.tournament.group.Participation
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.User;
 import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -30,6 +32,7 @@ class EntryRegistrarTest {
     private static final long USER_ID = 42L;
     private static final long TOURNAMENT_ID = 7L;
     private static final long GROUP_ID = 3L;
+    private static final Instant NOW = Instant.parse("2026-12-12T10:15:30Z");
     private static final TournamentInfo TOURNAMENT = new TournamentInfo(
             TOURNAMENT_ID,
             LocalDate.of(2026, 12, 12),
@@ -40,8 +43,8 @@ class EntryRegistrarTest {
     private final ParticipationRepository participationRepository = mock(ParticipationRepository.class);
     private final Matchmaker matchmaker = mock(Matchmaker.class);
     private final FeeRefunder feeRefunder = mock(FeeRefunder.class);
-    private final EntryRegistrar registrar =
-            new EntryRegistrar(userRepository, participationRepository, matchmaker, feeRefunder);
+    private final EntryRegistrar registrar = new EntryRegistrar(
+            userRepository, participationRepository, matchmaker, feeRefunder, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void rejectsASecondEntryBeforeCheckingEligibility() {
@@ -76,7 +79,7 @@ class EntryRegistrarTest {
 
         InOrder order = inOrder(userRepository, feeRefunder, participationRepository, matchmaker);
         order.verify(userRepository).findByIdForUpdate(USER_ID);
-        order.verify(feeRefunder).refundPending(USER_ID);
+        order.verify(feeRefunder).refundPending(USER_ID, NOW);
         order.verify(participationRepository).existsByTournamentIdAndUserId(TOURNAMENT_ID, USER_ID);
         order.verify(userRepository).chargeFee(USER_ID, EntryEligibility.ENTRY_FEE);
         order.verify(matchmaker).join(TOURNAMENT_ID, USER_ID, Country.FRANCE);
@@ -85,7 +88,7 @@ class EntryRegistrarTest {
     @Test
     void aPendingRefundPaysForTheEntry() {
         givenUser(20, 500);
-        when(feeRefunder.refundPending(USER_ID)).thenReturn(EntryEligibility.ENTRY_FEE);
+        when(feeRefunder.refundPending(USER_ID, NOW)).thenReturn(EntryEligibility.ENTRY_FEE);
         when(userRepository.chargeFee(USER_ID, EntryEligibility.ENTRY_FEE)).thenReturn(1);
         when(matchmaker.join(TOURNAMENT_ID, USER_ID, Country.FRANCE)).thenReturn(GROUP_ID);
 

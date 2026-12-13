@@ -36,7 +36,7 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
     @Query(value = "SELECT id FROM participations WHERE user_id = :userId ORDER BY id DESC LIMIT 1", nativeQuery = true)
     Optional<Long> findLatestParticipationId(@Param("userId") long userId);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(
             value = "UPDATE participations p"
                     + " JOIN tournaments t ON t.id = p.tournament_id"
@@ -51,4 +51,22 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
             @Param("fee") long fee,
             @Param("now") Instant now,
             @Param("finalBefore") Instant finalBefore);
+
+    @Query("SELECT new com.dreamgames.backendengineeringcasestudy.tournament.group.LastEntry("
+            + "p.id, p.groupId, t.endsAt, g.startedAt, p.rewardClaimedAt)"
+            + " FROM Participation p"
+            + " JOIN Tournament t ON t.id = p.tournamentId"
+            + " JOIN TournamentGroup g ON g.id = p.groupId"
+            + " WHERE p.userId = :userId ORDER BY p.id DESC LIMIT 1")
+    Optional<LastEntry> findLastEntry(@Param("userId") long userId);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(
+            value = "UPDATE participations p"
+                    + " JOIN users u ON u.id = p.user_id"
+                    + " SET u.coins = u.coins + :reward, p.reward_claimed_at = :now"
+                    + " WHERE p.id = :participationId AND p.reward_claimed_at IS NULL",
+            nativeQuery = true)
+    int claimReward(
+            @Param("participationId") long participationId, @Param("reward") long reward, @Param("now") Instant now);
 }

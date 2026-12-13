@@ -56,7 +56,7 @@ Every error response, for every endpoint except `/status`, has this one body:
 | `ALREADY_ENTERED` | 409 | The user is already in a group of the current tournament |
 | `UNCLAIMED_REWARD` | 409 | The user has an unclaimed reward from their last tournament (T8) **⚠️ OQ 4** |
 | `TOURNAMENT_NOT_ENDED` | 409 | A reward is claimed before its tournament's results are final, at 20:01 UTC (T7) |
-| `NO_REWARD_TO_CLAIM` | 409 | The user's last tournament earned no reward (placed 3rd–5th, group never started, or never entered) **⚠️ OQ 4** |
+| `NO_REWARD_TO_CLAIM` | 409 | The user's last group never started (its refund already paid), or the user never entered |
 | `REWARD_ALREADY_CLAIMED` | 409 | The user's last reward has already been paid |
 | `GROUP_NOT_STARTED` | 409 | A rank is asked for in a group that hasn't begun or never filled |
 | `LEVEL_TOO_LOW` | 422 | The user is below level 20 (T2) |
@@ -114,16 +114,17 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 
 ### 4. Claim reward — `POST /api/v1/users/{userId}/reward-claims`
 
-- Claims the reward of the user's **last** tournament, the one T8 refers to. The server finds that tournament itself, so the client sends no tournament id.
-- T8 makes sure there is at most one unclaimed reward at a time **⚠️ OQ 4**.
+- Claims the result of the user's **last** tournament, the one T8 refers to. The server finds that tournament itself, so the client sends no tournament id.
+- T8 makes sure there is at most one unclaimed result at a time **⚠️ OQ 4**.
+- After check 1, a pending refund from an unfilled group is paid (see endpoint 2). The claim then answers `200` with the refund in the progress, and checks nothing else.
 - Checks run in this order:
   1. `USER_NOT_FOUND`
   2. `NO_REWARD_TO_CLAIM` (never entered)
-  3. `TOURNAMENT_NOT_ENDED`
-  4. `NO_REWARD_TO_CLAIM` (placed 3rd–5th, or the group never started)
+  3. `TOURNAMENT_NOT_ENDED` (results not final yet, before 20:01 UTC)
+  4. `NO_REWARD_TO_CLAIM` (the group never started, and its refund was already paid)
   5. `REWARD_ALREADY_CLAIMED`
-- On success it pays 10,000 coins for 1st place or 5,000 for 2nd (G4) and returns the updated progress. Rank follows the tie rule in Conventions.
-- Of several parallel claims, exactly one pays. The others get `REWARD_ALREADY_CLAIMED`.
+- On success it pays 10,000 coins for 1st place or 5,000 for 2nd (G4) and returns the updated progress. 3rd to 5th place also claim, with `200` and no coins: that settles the tournament **⚠️ OQ 4**. Rank follows the tie rule in Conventions.
+- Of several parallel claims, for any place, exactly one succeeds and pays once. The others get `REWARD_ALREADY_CLAIMED`.
 
 ### 5. Get group rank — `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank`
 

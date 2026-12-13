@@ -9,10 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.dreamgames.backendengineeringcasestudy.config.TournamentProperties;
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -25,14 +23,14 @@ class FeeRefunderTest {
     private static final Instant FINAL_BEFORE = Instant.parse("2026-12-13T10:14:30Z");
 
     private final ParticipationRepository participationRepository = mock(ParticipationRepository.class);
-    private final FeeRefunder refunder = new FeeRefunder(
-            participationRepository, new TournamentProperties(Duration.ofMinutes(1)), Clock.fixed(NOW, ZoneOffset.UTC));
+    private final FeeRefunder refunder =
+            new FeeRefunder(participationRepository, new TournamentProperties(Duration.ofMinutes(1)));
 
     @Test
     void aUserWhoNeverEnteredGetsNothingAndNoUpdateRuns() {
         when(participationRepository.findLatestParticipationId(USER_ID)).thenReturn(Optional.empty());
 
-        assertThat(refunder.refundPending(USER_ID)).isZero();
+        assertThat(refunder.refundPending(USER_ID, NOW)).isZero();
         verify(participationRepository, never()).refund(anyLong(), anyLong(), any(), any());
     }
 
@@ -43,7 +41,7 @@ class FeeRefunderTest {
         when(participationRepository.refund(PARTICIPATION_ID, FEE, NOW, FINAL_BEFORE))
                 .thenReturn(2);
 
-        assertThat(refunder.refundPending(USER_ID)).isEqualTo(FEE);
+        assertThat(refunder.refundPending(USER_ID, NOW)).isEqualTo(FEE);
     }
 
     @Test
@@ -52,6 +50,6 @@ class FeeRefunderTest {
         when(participationRepository.refund(PARTICIPATION_ID, FEE, NOW, FINAL_BEFORE))
                 .thenReturn(0);
 
-        assertThat(refunder.refundPending(USER_ID)).isZero();
+        assertThat(refunder.refundPending(USER_ID, NOW)).isZero();
     }
 }

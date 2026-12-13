@@ -46,7 +46,7 @@ docker compose down
 | **10 Country Leaderboard** | **Yes** | `GET /api/v1/tournaments/{tournamentId}/country-leaderboard` |
 | **11 Group Rank** | **Yes** | `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank` |
 | **12 Tournament Settlement** | **Yes**, after 20:01 UTC | Unfilled groups' fees come back on the next level-up (see [Time](#time)) |
-| **13 Claim Reward** | **Yes**, after 20:00 UTC | `POST /api/v1/users/{id}/reward-claims` |
+| **13 Claim Reward** | **Yes**, after 20:01 UTC | `POST /api/v1/users/{id}/reward-claims` |
 | 14 Load & Concurrency Tests | Optional | Parallel `curl` loops |
 | 15 Docs & Postman | **Full run** | The whole Postman collection, start to finish |
 
@@ -418,25 +418,32 @@ A refund paid by the next day's entry, and a group whose fifth member joins afte
 
 ## Phase 13 — Claim Reward
 
+Run this section after the Phase 12 section, after 23:01 Turkey time (20:01 UTC), on the same stack and in the same terminal. The started group finished with `$O2` 1st on 7, `$A` 2nd on 6, `$O1` 3rd on 4. `$S1`'s refund was paid in Phase 12. Before 23:01, `claim $A` gets **409** `TOURNAMENT_NOT_ENDED`.
+
 ```bash
-curl -s -X POST localhost:8080/api/v1/users/1/reward-claims
+claim() { curl -s -w '  HTTP %{http_code}\n' -X POST localhost:8080/api/v1/users/$1/reward-claims; }
+stored() { db "SELECT coins FROM users WHERE id = $1"; }
+for id in $O2 $A $O1; do stored $id; done
+seq 10 | xargs -P 10 -I{} curl -s -X POST localhost:8080/api/v1/users/$O2/reward-claims | jq -r '.code // "OK"' | sort | uniq -c
+stored $O2
+claim $A; claim $O1; claim $O1
+claim $S1; claim $N
+claim 999999; for id in 0 -1 abc; do claim $id; done
+db "SELECT user_id, reward_claimed_at FROM participations WHERE user_id IN ($O2, $A, $O1, $O3, $O4)"
 ```
 
-| When | Expect |
+| Step | Expect |
 | --- | --- |
-| Before 20:00 UTC | **409** `TOURNAMENT_NOT_ENDED` |
-| After 20:00 UTC, 1st place | **200**, coins +10,000 |
-| After 20:00 UTC, 2nd place | **200**, coins +5,000 |
-| Claiming a second time | **409** `REWARD_ALREADY_CLAIMED` |
-| 3rd–5th place, an unfilled group, or never entered | **409** `NO_REWARD_TO_CLAIM` |
-| 1st or 2nd place, entering the next day without claiming | **409** `UNCLAIMED_REWARD` |
+| Stored coins of `$O2`, `$A`, `$O1` | *X*, *Y*, *Z* |
+| 10 parallel claims by `$O2` (1st) | `1 OK` and `9 REWARD_ALREADY_CLAIMED`; then `stored $O2` is ***X* + 10,000**: paid once |
+| `claim $A` (2nd) | **200**, `coins` ***Y* + 5,000** |
+| `claim $O1` (3rd), twice | **200** with `coins` *Z* unchanged, then **409** `REWARD_ALREADY_CLAIMED` |
+| `$S1` (refund already paid), `$N` (never entered) | **409** `NO_REWARD_TO_CLAIM` |
+| An unknown user | **404** `USER_NOT_FOUND` |
+| `0`, `-1` or `abc` | **400** `VALIDATION_FAILED`, `fieldErrors[0].field` is `userId` |
+| `reward_claimed_at` | Set for `$O2`, `$A` and `$O1`; `NULL` for `$O3` and `$O4`, who haven't claimed |
 
-Parallel test: only one claim pays.
-
-```bash
-seq 10 | xargs -P 10 -I{} curl -s -X POST localhost:8080/api/v1/users/1/reward-claims | jq -r .code
-# expect one null (the success, which has no code) and nine REWARD_ALREADY_CLAIMED
-```
+If the Phase 12 section was skipped, `claim $S1` pays the pending refund instead: **200**, coins +1,000. A second claim then gets `NO_REWARD_TO_CLAIM`.
 
 ## Phase 14 — Load & Concurrency Tests
 

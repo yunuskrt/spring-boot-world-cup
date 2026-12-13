@@ -15,6 +15,9 @@ public enum ErrorCode {
     TOURNAMENT_NOT_ACTIVE(HttpStatus.CONFLICT, "No tournament is running. Entry is open from 00:00 to 20:00 UTC."),
     ALREADY_ENTERED(HttpStatus.CONFLICT, "You have already entered today's tournament."),
     GROUP_NOT_STARTED(HttpStatus.CONFLICT, "This group has not started, so it has no ranks."),
+    TOURNAMENT_NOT_ENDED(HttpStatus.CONFLICT, "This tournament's results are not final yet."),
+    NO_REWARD_TO_CLAIM(HttpStatus.CONFLICT, "Your last tournament has no reward to claim."),
+    REWARD_ALREADY_CLAIMED(HttpStatus.CONFLICT, "You have already claimed this reward."),
     LEVEL_TOO_LOW(HttpStatus.UNPROCESSABLE_CONTENT, "Entering a tournament requires level 20."),
     INSUFFICIENT_COINS(HttpStatus.UNPROCESSABLE_CONTENT, "Entering a tournament costs 1000 coins."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
