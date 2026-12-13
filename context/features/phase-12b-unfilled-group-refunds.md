@@ -2,7 +2,7 @@
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
@@ -103,5 +103,10 @@ Settled on 2026-12-13.
   - On a fresh stack: the Phase 07 to 11 sections of `context/docs/manual-api-testing.md` before 23:00 Turkey time, and the Phase 12 section after 23:01.
   - `EXPLAIN` on the newest-participation lookup with a few thousand participations: it uses `idx_participations_user` and reads one row.
   - `git diff --exit-code main -- src/main/java/com/dreamgames/backendengineeringcasestudy/controller/StatusController.java`: no change.
+- **Deviations recorded during implementation:**
+  - The level-up rollback test wraps `UserService.levelUp` in an outer transaction marked rollback-only. In a real level-up nothing can fail after a refund: a user with a pending refund hasn't entered today, so scoring touches no row.
+  - Added `FeeRefundIT` case: an entry rejected with `LEVEL_TOO_LOW` rolls its refund back.
+  - `manual-api-testing.md`'s "Phases at a glance" row for Phase 12 now says it is tested by hand after 20:01 UTC.
+  - Added (review): `TournamentProperties` rejects a grace over 4 h. A longer one would let an entry at 00:00 skip yesterday's refund, which then is never found.
 
 ## History

@@ -39,9 +39,17 @@ class TournamentPropertiesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"PT10.001S", "PT11S", "PT1M"})
+    @ValueSource(strings = {"PT10.001S", "PT11S", "PT1M", "PT4H"})
     void aGraceLongerThanTheWriteTimeoutIsAccepted(String grace) {
         assertThat(violations(Duration.parse(grace))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PT4H0.000000001S", "PT5H", "P1D"})
+    void aGraceRunningIntoTheNextTournamentIsRejected(String grace) {
+        assertThat(violations(Duration.parse(grace)))
+                .extracting(violation -> violation.getPropertyPath().toString())
+                .containsExactly("resultsGraceWithinOvernightBreak");
     }
 
     @Test

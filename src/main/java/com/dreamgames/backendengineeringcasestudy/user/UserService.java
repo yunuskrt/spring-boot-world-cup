@@ -1,6 +1,7 @@
 package com.dreamgames.backendengineeringcasestudy.user;
 
 import com.dreamgames.backendengineeringcasestudy.common.TransactionTimeouts;
+import com.dreamgames.backendengineeringcasestudy.tournament.group.FeeRefunder;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentScorer;
 import java.util.random.RandomGenerator;
 import org.hibernate.exception.ConstraintViolationException;
@@ -18,12 +19,17 @@ public class UserService {
     private final UserRepository userRepository;
     private final RandomGenerator randomGenerator;
     private final TournamentScorer tournamentScorer;
+    private final FeeRefunder feeRefunder;
 
     public UserService(
-            UserRepository userRepository, RandomGenerator randomGenerator, TournamentScorer tournamentScorer) {
+            UserRepository userRepository,
+            RandomGenerator randomGenerator,
+            TournamentScorer tournamentScorer,
+            FeeRefunder feeRefunder) {
         this.userRepository = userRepository;
         this.randomGenerator = randomGenerator;
         this.tournamentScorer = tournamentScorer;
+        this.feeRefunder = feeRefunder;
     }
 
     @Transactional
@@ -45,6 +51,7 @@ public class UserService {
         if (userRepository.levelUp(userId, User.LEVEL_UP_COINS) == 0) {
             throw new UserNotFoundException();
         }
+        feeRefunder.refundPending(userId);
         User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
         tournamentScorer.recordLevelUp(userId, user.getLevel());
         return UserProgressResponse.from(user);

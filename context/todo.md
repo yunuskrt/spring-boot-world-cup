@@ -19,7 +19,7 @@ This todo file is for developer-side use.
 - [x] **Phase 09 — Group Leaderboard**: Real-time group ranking with the tie rule; EnterTournament returns it.
 - [x] **Phase 10 — Country Leaderboard**: Real-time per-tournament totals for all five countries.
 - [x] **Phase 11 — Group Rank**: A user's rank in any tournament, past ones served from MySQL.
-- [ ] 🟡 **Phase 12 — Tournament Settlement**: Freeze final scores and ranks at 20:00; unfilled-group handling. — partially done: 12b unfilled-group refunds
+- [x] **Phase 12 — Tournament Settlement**: Freeze final scores and ranks at 20:00; unfilled-group handling.
 - [ ] **Phase 13 — Claim Reward**: 10,000 / 5,000 coins once, after the end; blocks re-entry until claimed.
 - [ ] **Phase 14 — Load & Concurrency Tests**: Parallel level-up, entry, matching and claim invariants.
 - [ ] **Phase 15 — Docs & Postman**: readme.md design choices, Postman collection, final Docker check.

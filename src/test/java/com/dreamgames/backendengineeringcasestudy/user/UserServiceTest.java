@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.dreamgames.backendengineeringcasestudy.tournament.group.FeeRefunder;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentScorer;
 import java.sql.SQLException;
 import java.util.Optional;
@@ -29,13 +30,15 @@ class UserServiceTest {
 
     private UserRepository userRepository;
     private TournamentScorer tournamentScorer;
+    private FeeRefunder feeRefunder;
     private UserService userService;
 
     @BeforeEach
     void setUp() {
         userRepository = mock(UserRepository.class);
         tournamentScorer = mock(TournamentScorer.class);
-        userService = new UserService(userRepository, new Random(SEED), tournamentScorer);
+        feeRefunder = mock(FeeRefunder.class);
+        userService = new UserService(userRepository, new Random(SEED), tournamentScorer, feeRefunder);
     }
 
     @Test
@@ -93,7 +96,7 @@ class UserServiceTest {
     }
 
     @Test
-    void levelUpScoresWithTheLevelReadBackAfterTheUpdate() {
+    void levelUpRefundsThenReadsBackThenScoresWithTheNewLevel() {
         User levelled = new User("player_1", 21, 5_025, Country.FRANCE);
         ReflectionTestUtils.setField(levelled, "id", GENERATED_ID);
         when(userRepository.levelUp(GENERATED_ID, User.LEVEL_UP_COINS)).thenReturn(1);
@@ -101,8 +104,9 @@ class UserServiceTest {
 
         userService.levelUp(GENERATED_ID);
 
-        InOrder order = inOrder(userRepository, tournamentScorer);
+        InOrder order = inOrder(userRepository, feeRefunder, tournamentScorer);
         order.verify(userRepository).levelUp(GENERATED_ID, User.LEVEL_UP_COINS);
+        order.verify(feeRefunder).refundPending(GENERATED_ID);
         order.verify(userRepository).findById(GENERATED_ID);
         order.verify(tournamentScorer).recordLevelUp(GENERATED_ID, 21);
     }
@@ -113,7 +117,7 @@ class UserServiceTest {
 
         assertThatThrownBy(() -> userService.levelUp(GENERATED_ID)).isInstanceOf(UserNotFoundException.class);
         verify(userRepository, never()).findById(anyLong());
-        verifyNoInteractions(tournamentScorer);
+        verifyNoInteractions(feeRefunder, tournamentScorer);
     }
 
     private static DataIntegrityViolationException violationOf(String constraint) {

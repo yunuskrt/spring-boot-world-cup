@@ -45,7 +45,7 @@ docker compose down
 | **09 Group Leaderboard** | **Yes** | `GET /api/v1/groups/{groupId}/leaderboard` |
 | **10 Country Leaderboard** | **Yes** | `GET /api/v1/tournaments/{tournamentId}/country-leaderboard` |
 | **11 Group Rank** | **Yes** | `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank` |
-| 12 Tournament Settlement | Hard | Needs the time past 20:00 UTC (see [Time](#time)) |
+| **12 Tournament Settlement** | **Yes**, after 20:01 UTC | Unfilled groups' fees come back on the next level-up (see [Time](#time)) |
 | **13 Claim Reward** | **Yes**, after 20:00 UTC | `POST /api/v1/users/{id}/reward-claims` |
 | 14 Load & Concurrency Tests | Optional | Parallel `curl` loops |
 | 15 Docs & Postman | **Full run** | The whole Postman collection, start to finish |
@@ -396,13 +396,25 @@ A past tournament's rank needs a second day, so it isn't checked by hand. The au
 
 ## Phase 12 — Tournament Settlement
 
-Needs the time past 20:00 UTC.
+Run the Phase 07 to 11 sections before 23:00 Turkey time (20:00 UTC). Then run this section after 23:01 (20:01 UTC, when results are final), on the same stack and in the same terminal. `$S1` and `$S2` are each alone in a group that never filled; `$A`'s group started.
 
-| Check | Expect |
+```bash
+db() { docker compose exec -T mysqldb mysql -uuser -ppassword mysql-db -N -e "$1" 2>/dev/null </dev/null; }
+for id in $S1 $S2; do db "SELECT coins FROM users WHERE id = $id"; coins $id; coins $id; echo; done
+db "SELECT user_id, refunded_at FROM participations WHERE user_id IN ($S1, $S2, $A)"
+for id in $A $O1 $O2; do rank $id $T; done
+up $A 3; for id in $A $O1 $O2; do rank $id $T; done
+coins $N
+```
+
+| Step | Expect |
 | --- | --- |
-| Level-ups after 20:00 UTC | Final scores don't change |
-| A group that never filled | Members get their 1,000 coins back (if Open Question 3 is decided as recommended) |
-| Rank for that day's tournament the next day | Same rank and score as at 20:00 UTC |
+| `$S1`, `$S2`: stored coins, then two level-ups | *X*, then ***X* + 1,025** (the fee back, plus 25), then ***X* + 1,050**: the refund is paid once |
+| `refunded_at` | `$S1` and `$S2`: the time of their first level-up above, in UTC. `$A`: `NULL`, their group started |
+| Ranks, before and after `$A`'s 3 level-ups | Unchanged both times: `$O2` rank **1** with **7**, `$A` rank **2** with **6**, `$O1` rank **3** with **4**. Scoring stopped at 20:00 UTC |
+| `coins $N`, who never entered | Only **+25** |
+
+A refund paid by the next day's entry, and a group whose fifth member joins after 20:00, can't be timed by hand. The automated tests cover them.
 
 ## Phase 13 — Claim Reward
 

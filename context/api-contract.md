@@ -56,7 +56,7 @@ Every error response, for every endpoint except `/status`, has this one body:
 | `ALREADY_ENTERED` | 409 | The user is already in a group of the current tournament |
 | `UNCLAIMED_REWARD` | 409 | The user has an unclaimed reward from their last tournament (T8) **⚠️ OQ 4** |
 | `TOURNAMENT_NOT_ENDED` | 409 | A reward is claimed before its tournament's results are final, at 20:01 UTC (T7) |
-| `NO_REWARD_TO_CLAIM` | 409 | The user's last tournament earned no reward (placed 3rd–5th, group never started, or never entered) **⚠️ OQ 3, 4** |
+| `NO_REWARD_TO_CLAIM` | 409 | The user's last tournament earned no reward (placed 3rd–5th, group never started, or never entered) **⚠️ OQ 4** |
 | `REWARD_ALREADY_CLAIMED` | 409 | The user's last reward has already been paid |
 | `GROUP_NOT_STARTED` | 409 | A rank is asked for in a group that hasn't begun or never filled |
 | `LEVEL_TOO_LOW` | 422 | The user is below level 20 (T2) |
@@ -89,6 +89,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 - One call is one level completed: level +1, coins +25 (U5).
 - If the user's group has begun and the clock reads before 20:00 UTC, it also adds 1 to their tournament score (T5). A level-up while the group is still waiting for players, or at or after 20:00 UTC, adds no score. Only today's tournament can score.
 - Every call counts, including client retries: there is no idempotency key. A client that retries after a timeout may level up twice.
+- If the user's last tournament group never started and its results are final (20:01 UTC), the 1,000-coin fee is refunded first, once. The response includes it.
 - Returns the updated progress.
 - The path is a sub-resource, `level-ups`, named as `coding-standards.md` § Naming does.
 
@@ -102,6 +103,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   4. `UNCLAIMED_REWARD` (added with Phase 13; until then entry goes straight to check 5)
   5. `LEVEL_TOO_LOW`
   6. `INSUFFICIENT_COINS`
+- After check 1, a pending refund from the user's last tournament is paid (see endpoint 2). Check 6 counts it, and a rejected entry rolls it back.
 - On success:
   - the 1,000-coin fee is taken (T2);
   - the user goes into a group with no one from their country yet (T3): the oldest such group, or a new one;
@@ -118,7 +120,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   1. `USER_NOT_FOUND`
   2. `NO_REWARD_TO_CLAIM` (never entered)
   3. `TOURNAMENT_NOT_ENDED`
-  4. `NO_REWARD_TO_CLAIM` (placed 3rd–5th, or the group never started) **⚠️ OQ 3**
+  4. `NO_REWARD_TO_CLAIM` (placed 3rd–5th, or the group never started)
   5. `REWARD_ALREADY_CLAIMED`
 - On success it pays 10,000 coins for 1st place or 5,000 for 2nd (G4) and returns the updated progress. Rank follows the tie rule in Conventions.
 - Of several parallel claims, exactly one pays. The others get `REWARD_ALREADY_CLAIMED`.

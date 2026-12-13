@@ -33,3 +33,4 @@ Not Started
 - Phase 10 — Country Leaderboard: real-time totals, sharded counters
 - Phase 11 — Group Rank: rank in any tournament, computed from the group
 - Phase 12a — Final Results: 20:01 grace, 10 s write timeout, no late start
+- Phase 12b — Unfilled Group Refunds: fee back on next level-up or entry

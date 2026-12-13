@@ -53,7 +53,7 @@ Copied from the brief. The numbers are exact.
 ### A) User Progress
 
 - **Create user** (CreateUserRequest). Creates a user with 5,000 coins, level 1 and a randomly assigned country (U1, U2). Returns a **unique user ID, level, coins and country**.
-- **Update level** (UpdateLevelRequest). The client sends it after each level completion. The server raises the level by 1 and adds 25 coins (U5). If the user is in a tournament group that has begun and the tournament hasn't ended, it also adds 1 to their tournament score (T5). Returns the updated progress.
+- **Update level** (UpdateLevelRequest). The client sends it after each level completion. The server raises the level by 1 and adds 25 coins (U5). If the user is in a tournament group that has begun and the tournament hasn't ended, it also adds 1 to their tournament score (T5). If the user's last group never filled and its results are final, the 1,000-coin fee is refunded first (Open Question 3). Returns the updated progress.
 - The server computes the new level, coins and score. The client never sends them.
 - Edge cases: unknown user. Level-ups while the user's group is still waiting for players, or after 20:00 UTC (see Open Questions 7 and 8).
 
@@ -65,6 +65,8 @@ Copied from the brief. The numbers are exact.
   - the user is level 20 or higher;
   - the user has at least 1,000 coins;
   - the user has claimed their last tournament's rewards.
+
+  A pending refund from the user's last tournament is paid first, and the coins check counts it (Open Question 3).
 
   On success it takes the 1,000-coin fee and puts the user in a group that has no one yet from their country (T2, T3, T8). It returns the **current group leaderboard**.
 - **Group start.** A group begins when it has five users, one from each of the five countries (T4). Scores count only from that moment (T5).
@@ -179,7 +181,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 3. **Groups that never fill.** A group that doesn't get all five countries by 20:00 UTC never begins (T4).
    - **Recommended:** Refund the 1,000 coins to every member. Nobody ranks and nobody gets a reward. The participation counts as settled, so it doesn't block the next entry (T8). The refund happens when the tournament closes or on the user's next request.
    - **Rank decided (Phase 11):** a group that never began has no ranks. Asking for one gets `GROUP_NOT_STARTED` (409).
-   - **Status:** Open (the refund is decided in Phase 12)
+   - **Decided (Phase 12b):** the 1,000-coin fee is refunded to every member, once results are final (20:01 UTC). It is paid on the user's next level-up or entry (Phase 13 adds the claim), not by a scheduled job. A refunded participation is settled.
+   - **Status:** Decided
 
 4. **"Claim before re-entry" for users with nothing to claim.** T8 blocks entry until the last rewards are claimed, but 3rd–5th place win nothing.
    - **Recommended:** Only 1st and 2nd place have a claimable reward, and only an unclaimed 1st- or 2nd-place reward blocks entry. 3rd–5th place and unfilled groups don't block.
@@ -231,6 +234,7 @@ Each question lists what the brief leaves undecided and a recommended answer. No
       - Entry fee (Phase 07b): user row lock, then `coins = coins - 1000 WHERE coins >= 1000`.
       - Scoring (Phase 08): one atomic `UPDATE … JOIN` that adds the point only when the group has started, in the level-up's transaction (read committed).
       - Country totals (Phase 10): one atomic upsert (`score = score + 1`) on one of 16 counter rows per country, in the level-up's transaction, as its last lock.
+      - Refunds (Phase 12b): one multi-table `UPDATE` that adds the fee and sets `refunded_at` only while it is `NULL`, after the user row lock, in the level-up's or entry's transaction.
     - **Status:** Open (claims are decided in Phase 13)
 
 12. **Entering the same tournament twice.**

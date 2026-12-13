@@ -38,6 +38,9 @@ public class Participation {
     @Column(name = "last_scored_at")
     private Instant lastScoredAt;
 
+    @Column(name = "refunded_at")
+    private Instant refundedAt;
+
     protected Participation() {}
 
     public Participation(long tournamentId, long groupId, long userId, Country country) {
@@ -73,5 +76,9 @@ public class Participation {
 
     public Instant getLastScoredAt() {
         return lastScoredAt;
+    }
+
+    public Instant getRefundedAt() {
+        return refundedAt;
     }
 }

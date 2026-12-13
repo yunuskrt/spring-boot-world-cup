@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS participations (
     country       VARCHAR(20) NOT NULL,
     score         INT         NOT NULL DEFAULT 0,
     last_scored_at DATETIME(6) NULL,
+    refunded_at   DATETIME(6) NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_participations_tournament_user (tournament_id, user_id),
     UNIQUE KEY uk_participations_group_country (group_id, country),

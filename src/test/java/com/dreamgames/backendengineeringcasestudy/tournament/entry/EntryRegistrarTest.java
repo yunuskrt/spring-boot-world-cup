@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.dreamgames.backendengineeringcasestudy.common.ErrorCode;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentInfo;
+import com.dreamgames.backendengineeringcasestudy.tournament.group.FeeRefunder;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.Matchmaker;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.ParticipationRepository;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
@@ -38,7 +39,9 @@ class EntryRegistrarTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final ParticipationRepository participationRepository = mock(ParticipationRepository.class);
     private final Matchmaker matchmaker = mock(Matchmaker.class);
-    private final EntryRegistrar registrar = new EntryRegistrar(userRepository, participationRepository, matchmaker);
+    private final FeeRefunder feeRefunder = mock(FeeRefunder.class);
+    private final EntryRegistrar registrar =
+            new EntryRegistrar(userRepository, participationRepository, matchmaker, feeRefunder);
 
     @Test
     void rejectsASecondEntryBeforeCheckingEligibility() {
@@ -71,11 +74,22 @@ class EntryRegistrarTest {
 
         assertThat(registrar.register(USER_ID, TOURNAMENT)).isEqualTo(GROUP_ID);
 
-        InOrder order = inOrder(userRepository, participationRepository, matchmaker);
+        InOrder order = inOrder(userRepository, feeRefunder, participationRepository, matchmaker);
         order.verify(userRepository).findByIdForUpdate(USER_ID);
+        order.verify(feeRefunder).refundPending(USER_ID);
         order.verify(participationRepository).existsByTournamentIdAndUserId(TOURNAMENT_ID, USER_ID);
         order.verify(userRepository).chargeFee(USER_ID, EntryEligibility.ENTRY_FEE);
         order.verify(matchmaker).join(TOURNAMENT_ID, USER_ID, Country.FRANCE);
+    }
+
+    @Test
+    void aPendingRefundPaysForTheEntry() {
+        givenUser(20, 500);
+        when(feeRefunder.refundPending(USER_ID)).thenReturn(EntryEligibility.ENTRY_FEE);
+        when(userRepository.chargeFee(USER_ID, EntryEligibility.ENTRY_FEE)).thenReturn(1);
+        when(matchmaker.join(TOURNAMENT_ID, USER_ID, Country.FRANCE)).thenReturn(GROUP_ID);
+
+        assertThat(registrar.register(USER_ID, TOURNAMENT)).isEqualTo(GROUP_ID);
     }
 
     @Test

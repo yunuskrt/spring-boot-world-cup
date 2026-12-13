@@ -32,4 +32,23 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
                     + " AND g.started_at IS NOT NULL",
             nativeQuery = true)
     int addPoint(@Param("userId") long userId, @Param("date") LocalDate date, @Param("now") Instant now);
+
+    @Query(value = "SELECT id FROM participations WHERE user_id = :userId ORDER BY id DESC LIMIT 1", nativeQuery = true)
+    Optional<Long> findLatestParticipationId(@Param("userId") long userId);
+
+    @Modifying
+    @Query(
+            value = "UPDATE participations p"
+                    + " JOIN tournaments t ON t.id = p.tournament_id"
+                    + " JOIN tournament_groups g ON g.id = p.group_id"
+                    + " JOIN users u ON u.id = p.user_id"
+                    + " SET u.coins = u.coins + :fee, p.refunded_at = :now"
+                    + " WHERE p.id = :participationId AND p.refunded_at IS NULL"
+                    + " AND g.started_at IS NULL AND t.ends_at <= :finalBefore",
+            nativeQuery = true)
+    int refund(
+            @Param("participationId") long participationId,
+            @Param("fee") long fee,
+            @Param("now") Instant now,
+            @Param("finalBefore") Instant finalBefore);
 }
