@@ -1,4 +1,4 @@
-package com.dreamgames.backendengineeringcasestudy.leaderboard;
+package com.dreamgames.backendengineeringcasestudy.leaderboard.group;
 
 import jakarta.validation.constraints.Positive;
 import org.springframework.web.bind.annotation.GetMapping;

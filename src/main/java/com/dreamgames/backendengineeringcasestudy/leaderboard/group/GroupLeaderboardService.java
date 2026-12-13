@@ -1,4 +1,4 @@
-package com.dreamgames.backendengineeringcasestudy.leaderboard;
+package com.dreamgames.backendengineeringcasestudy.leaderboard.group;
 
 import com.dreamgames.backendengineeringcasestudy.tournament.group.ParticipationRepository;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentGroup;

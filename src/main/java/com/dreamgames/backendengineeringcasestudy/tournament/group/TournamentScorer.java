@@ -1,7 +1,7 @@
 package com.dreamgames.backendengineeringcasestudy.tournament.group;
 
-import com.dreamgames.backendengineeringcasestudy.leaderboard.CountryScore;
-import com.dreamgames.backendengineeringcasestudy.leaderboard.CountryScoreRepository;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.country.CountryScore;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.country.CountryScoreRepository;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentSchedule;
 import com.dreamgames.backendengineeringcasestudy.tournament.entry.EntryEligibility;
 import java.time.Clock;

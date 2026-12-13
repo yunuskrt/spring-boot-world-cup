@@ -1,6 +1,6 @@
 package com.dreamgames.backendengineeringcasestudy.tournament.group;
 
-import com.dreamgames.backendengineeringcasestudy.leaderboard.GroupLeaderboardEntry;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardEntry;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -13,7 +13,7 @@ public interface ParticipationRepository extends JpaRepository<Participation, Lo
 
     boolean existsByTournamentIdAndUserId(long tournamentId, long userId);
 
-    @Query("SELECT new com.dreamgames.backendengineeringcasestudy.leaderboard.GroupLeaderboardEntry("
+    @Query("SELECT new com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardEntry("
             + "u.id, u.username, p.country, p.score)"
             + " FROM Participation p JOIN User u ON u.id = p.userId"
             + " WHERE p.groupId = :groupId ORDER BY p.score DESC, p.lastScoredAt, p.id")

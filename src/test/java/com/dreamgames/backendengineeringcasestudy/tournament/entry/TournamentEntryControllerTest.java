@@ -10,8 +10,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.common.ErrorCode;
-import com.dreamgames.backendengineeringcasestudy.leaderboard.GroupLeaderboardEntry;
-import com.dreamgames.backendengineeringcasestudy.leaderboard.GroupLeaderboardResponse;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardEntry;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardResponse;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.UserNotFoundException;
 import java.util.List;

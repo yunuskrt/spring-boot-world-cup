@@ -1,4 +1,4 @@
-package com.dreamgames.backendengineeringcasestudy.leaderboard;
+package com.dreamgames.backendengineeringcasestudy.leaderboard.country;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;

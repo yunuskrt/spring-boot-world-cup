@@ -1,4 +1,4 @@
-package com.dreamgames.backendengineeringcasestudy.leaderboard;
+package com.dreamgames.backendengineeringcasestudy.leaderboard.group;
 
 import java.time.Instant;
 import java.util.List;

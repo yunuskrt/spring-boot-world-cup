@@ -1,8 +1,8 @@
 package com.dreamgames.backendengineeringcasestudy.tournament.entry;
 
 import com.dreamgames.backendengineeringcasestudy.common.ErrorCode;
-import com.dreamgames.backendengineeringcasestudy.leaderboard.GroupLeaderboardResponse;
-import com.dreamgames.backendengineeringcasestudy.leaderboard.GroupLeaderboardService;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardResponse;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardService;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentInfo;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.user.UserNotFoundException;

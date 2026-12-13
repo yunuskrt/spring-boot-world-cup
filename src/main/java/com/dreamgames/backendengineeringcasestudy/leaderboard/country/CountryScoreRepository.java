@@ -1,4 +1,4 @@
-package com.dreamgames.backendengineeringcasestudy.leaderboard;
+package com.dreamgames.backendengineeringcasestudy.leaderboard.country;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -20,7 +20,7 @@ public interface CountryScoreRepository extends Repository<CountryScore, Country
             nativeQuery = true)
     int addPoint(@Param("userId") long userId, @Param("date") LocalDate date, @Param("shard") int shard);
 
-    @Query("SELECT new com.dreamgames.backendengineeringcasestudy.leaderboard.CountryLeaderboardEntry("
+    @Query("SELECT new com.dreamgames.backendengineeringcasestudy.leaderboard.country.CountryLeaderboardEntry("
             + "s.id.country, SUM(s.score))"
             + " FROM CountryScore s WHERE s.id.tournamentId = :tournamentId GROUP BY s.id.country")
     List<CountryLeaderboardEntry> findTotals(@Param("tournamentId") long tournamentId);

@@ -1,4 +1,4 @@
-package com.dreamgames.backendengineeringcasestudy.leaderboard;
+package com.dreamgames.backendengineeringcasestudy.leaderboard.country;
 
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 

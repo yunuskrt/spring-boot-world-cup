@@ -1,4 +1,4 @@
-package com.dreamgames.backendengineeringcasestudy.leaderboard;
+package com.dreamgames.backendengineeringcasestudy.leaderboard.country;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;

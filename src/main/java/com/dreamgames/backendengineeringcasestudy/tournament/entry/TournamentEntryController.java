@@ -1,6 +1,6 @@
 package com.dreamgames.backendengineeringcasestudy.tournament.entry;
 
-import com.dreamgames.backendengineeringcasestudy.leaderboard.GroupLeaderboardResponse;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardResponse;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
