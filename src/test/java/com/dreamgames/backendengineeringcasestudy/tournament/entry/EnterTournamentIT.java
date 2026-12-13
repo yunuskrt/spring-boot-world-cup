@@ -8,6 +8,7 @@ import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
 import com.dreamgames.backendengineeringcasestudy.common.TransactionTimeouts;
 import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardEntry;
 import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupLeaderboardResponse;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.User;
@@ -251,26 +252,10 @@ class EnterTournamentIT {
     }
 
     private List<Integer> enterInParallel(List<User> users) throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(users.size());
-        List<Integer> statuses = new ArrayList<>();
-        try {
-            List<Future<Integer>> futures = new ArrayList<>();
-            for (User user : users) {
-                Callable<Integer> call = () -> {
-                    start.await();
-                    return enter(user.getId()).returnResult().getStatus().value();
-                };
-                futures.add(executor.submit(call));
-            }
-            start.countDown();
-            for (Future<Integer> future : futures) {
-                statuses.add(future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            }
-        } finally {
-            executor.shutdownNow();
-        }
-        return statuses;
+        return Concurrently.run(users.stream()
+                .<Callable<Integer>>map(user ->
+                        () -> enter(user.getId()).returnResult().getStatus().value())
+                .toList());
     }
 
     private RestTestClient.ResponseSpec enter(long userId) {

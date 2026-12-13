@@ -9,6 +9,7 @@ import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
 import com.dreamgames.backendengineeringcasestudy.common.BusinessException;
 import com.dreamgames.backendengineeringcasestudy.common.ErrorCode;
 import com.dreamgames.backendengineeringcasestudy.leaderboard.group.GroupRankService;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.User;
@@ -17,11 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,8 +28,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @SpringBootTest
 @Import({TestcontainersConfiguration.class, FixedClockConfiguration.class, DatabaseCleaner.class})
 class MatchmakerIT {
-
-    private static final long TIMEOUT_SECONDS = 30;
 
     @Autowired
     private DatabaseCleaner databaseCleaner;
@@ -189,24 +183,8 @@ class MatchmakerIT {
     }
 
     private void joinInParallel(List<User> users) throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(users.size());
-        try {
-            List<Future<Long>> futures = new ArrayList<>();
-            for (User user : users) {
-                Callable<Long> call = () -> {
-                    start.await();
-                    return join(user);
-                };
-                futures.add(executor.submit(call));
-            }
-            start.countDown();
-            for (Future<Long> future : futures) {
-                future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            }
-        } finally {
-            executor.shutdownNow();
-        }
+        Concurrently.run(
+                users.stream().<Callable<Long>>map(user -> () -> join(user)).toList());
     }
 
     private void assertGroupInvariants() {

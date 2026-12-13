@@ -36,3 +36,4 @@ Not Started
 - Phase 12b — Unfilled Group Refunds: fee back on next level-up or entry
 - Phase 13a — Claim Reward: 10k/5k once from 20:01, every place claims
 - Phase 13b — Claim Before Re-entry: every started-group place claims first
+- Phase 14a — Mixed-Load Invariants: a day under load, EXPLAIN on hot paths

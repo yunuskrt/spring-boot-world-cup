@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.Matchmaker;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
@@ -12,11 +13,6 @@ import com.dreamgames.backendengineeringcasestudy.user.UserService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +31,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 class CountryLeaderboardIT {
 
     private static final String LEADERBOARD = "/api/v1/tournaments/{tournamentId}/country-leaderboard";
-    private static final long TIMEOUT_SECONDS = 30;
     private static final int GROUPS = 8;
 
     @Autowired
@@ -168,7 +163,7 @@ class CountryLeaderboardIT {
         for (int round = 0; round < 10; round++) {
             jdbcTemplate.update("DELETE FROM country_scores");
 
-            runInParallel(calls);
+            Concurrently.run(calls);
 
             assertThat(shardsOf(Country.TURKEY)).isEqualTo(1);
             assertThat(leaderboardOf(tournamentId).entries()).startsWith(entry(Country.TURKEY, GROUPS));
@@ -188,7 +183,7 @@ class CountryLeaderboardIT {
             }
         }
 
-        runInParallel(calls);
+        Concurrently.run(calls);
 
         List<CountryLeaderboardEntry> entries = leaderboardOf(tournamentId).entries();
         assertThat(entries)
@@ -252,26 +247,6 @@ class CountryLeaderboardIT {
                 country.name(),
                 score);
         return yesterday;
-    }
-
-    private void runInParallel(List<Callable<Object>> calls) throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(calls.size());
-        try {
-            List<Future<Object>> futures = new ArrayList<>();
-            for (Callable<Object> call : calls) {
-                futures.add(executor.submit(() -> {
-                    start.await();
-                    return call.call();
-                }));
-            }
-            start.countDown();
-            for (Future<Object> future : futures) {
-                future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            }
-        } finally {
-            executor.shutdownNow();
-        }
     }
 
     private CountryLeaderboardResponse leaderboardOf(long id) {

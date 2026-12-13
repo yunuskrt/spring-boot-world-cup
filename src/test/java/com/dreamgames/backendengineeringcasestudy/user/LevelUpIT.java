@@ -5,10 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
 import com.dreamgames.backendengineeringcasestudy.common.TransactionTimeouts;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -88,31 +87,15 @@ class LevelUpIT {
 
     @Test
     void parallelLevelUpsLoseNoUpdate() throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        Callable<Integer> request = () -> {
-            start.await();
-            UserProgressResponse response = levelUp(userId)
-                    .expectStatus()
-                    .isOk()
-                    .expectBody(UserProgressResponse.class)
-                    .returnResult()
-                    .getResponseBody();
-            return response.level();
-        };
-        ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_REQUESTS);
-        List<Integer> levels = new ArrayList<>();
-        try {
-            List<Future<Integer>> futures = new ArrayList<>();
-            for (int i = 0; i < PARALLEL_REQUESTS; i++) {
-                futures.add(executor.submit(request));
-            }
-            start.countDown();
-            for (Future<Integer> future : futures) {
-                levels.add(future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            }
-        } finally {
-            executor.shutdownNow();
-        }
+        List<Integer> levels = Concurrently.repeat(
+                PARALLEL_REQUESTS,
+                () -> levelUp(userId)
+                        .expectStatus()
+                        .isOk()
+                        .expectBody(UserProgressResponse.class)
+                        .returnResult()
+                        .getResponseBody()
+                        .level());
 
         User user = userRepository.findById(userId).orElseThrow();
         assertThat(user.getLevel()).isEqualTo(1 + PARALLEL_REQUESTS);

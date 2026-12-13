@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.User;
@@ -14,11 +15,6 @@ import com.dreamgames.backendengineeringcasestudy.user.UserService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +32,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import({TestcontainersConfiguration.class, FixedClockConfiguration.class, DatabaseCleaner.class})
 class FeeRefundIT {
 
-    private static final long TIMEOUT_SECONDS = 30;
     private static final long FEE = 1_000;
     private static final long LEVEL_UP_COINS = 25;
     private static final long AFTER_FEE = 4_000;
@@ -170,7 +165,7 @@ class FeeRefundIT {
             calls.add(() -> levelUpStatus(user));
         }
 
-        assertThat(runInParallel(calls)).containsOnly(200);
+        assertThat(Concurrently.run(calls)).containsOnly(200);
 
         User after = userRepository.findById(user.getId()).orElseThrow();
         assertThat(after.getLevel()).isEqualTo(20 + PARALLEL_LEVEL_UPS);
@@ -188,7 +183,7 @@ class FeeRefundIT {
             calls.add(() -> levelUpStatus(user));
         }
 
-        List<Integer> statuses = runInParallel(calls);
+        List<Integer> statuses = Concurrently.run(calls);
 
         assertThat(statuses.get(0)).isEqualTo(201);
         assertThat(statuses.subList(1, statuses.size())).containsOnly(200);
@@ -266,28 +261,6 @@ class FeeRefundIT {
                 .post()
                 .uri("/api/v1/users/{id}/tournament-entries", user.getId())
                 .exchange();
-    }
-
-    private static List<Integer> runInParallel(List<Callable<Integer>> calls) throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(calls.size());
-        List<Integer> statuses = new ArrayList<>();
-        try {
-            List<Future<Integer>> futures = new ArrayList<>();
-            for (Callable<Integer> call : calls) {
-                futures.add(executor.submit(() -> {
-                    start.await();
-                    return call.call();
-                }));
-            }
-            start.countDown();
-            for (Future<Integer> future : futures) {
-                statuses.add(future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            }
-        } finally {
-            executor.shutdownNow();
-        }
-        return statuses;
     }
 
     private User newUser(int level, long coins) {

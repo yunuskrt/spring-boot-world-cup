@@ -449,7 +449,12 @@ Any place in a started group that enters the next day without claiming gets **40
 
 ## Phase 14 — Load & Concurrency Tests
 
-Optional by hand: the automated tests prove the same invariants. The `xargs -P` loops in Phases 05 and 13 are the manual version, and the same loop works for entries:
+The proof is automated, and runs in `./mvnw verify`:
+
+- `TournamentDayLoadIT` runs one tournament day over HTTP, every stage in parallel: entries, play, level-ups after 20:00, claims and refunds at 20:01, and the next day's entries. It then checks coins, levels, groups, scores, country totals, claims, refunds and re-entry against MySQL.
+- `QueryPlanIT` fills MySQL with 20,000 users and runs `EXPLAIN` on every hot-path statement: no full scan, and each one uses its named index.
+
+Optional by hand: the `xargs -P` loops in Phases 05 and 13 are the manual version, and the same loop works for entries:
 
 | Invariant | Manual check |
 | --- | --- |

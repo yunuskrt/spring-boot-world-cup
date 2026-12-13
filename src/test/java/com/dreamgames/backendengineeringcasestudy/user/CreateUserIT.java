@@ -4,14 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
-import java.util.ArrayList;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +23,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 class CreateUserIT {
 
     private static final int PARALLEL_REQUESTS = 20;
-    private static final long TIMEOUT_SECONDS = 30;
 
     @Autowired
     private DatabaseCleaner databaseCleaner;
@@ -105,25 +98,12 @@ class CreateUserIT {
 
     @Test
     void parallelRequestsForOneUsernameCreateExactlyOneUser() throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        Callable<Integer> request = () -> {
-            start.await();
-            return create("{\"username\":\"racer\"}").returnResult().getStatus().value();
-        };
-        ExecutorService executor = Executors.newFixedThreadPool(PARALLEL_REQUESTS);
-        List<Integer> statuses = new ArrayList<>();
-        try {
-            List<Future<Integer>> futures = new ArrayList<>();
-            for (int i = 0; i < PARALLEL_REQUESTS; i++) {
-                futures.add(executor.submit(request));
-            }
-            start.countDown();
-            for (Future<Integer> future : futures) {
-                statuses.add(future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            }
-        } finally {
-            executor.shutdownNow();
-        }
+        List<Integer> statuses = Concurrently.repeat(
+                PARALLEL_REQUESTS,
+                () -> create("{\"username\":\"racer\"}")
+                        .returnResult()
+                        .getStatus()
+                        .value());
 
         assertThat(statuses)
                 .filteredOn(status -> status == HttpStatus.CREATED.value())

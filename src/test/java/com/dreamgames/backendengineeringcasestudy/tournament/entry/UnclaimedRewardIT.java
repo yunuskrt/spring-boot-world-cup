@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.Matchmaker;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
@@ -12,11 +13,7 @@ import com.dreamgames.backendengineeringcasestudy.user.User;
 import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Callable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +30,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @Import({TestcontainersConfiguration.class, FixedClockConfiguration.class, DatabaseCleaner.class})
 class UnclaimedRewardIT {
 
-    private static final long TIMEOUT_SECONDS = 30;
     private static final long START_COINS = 5_000;
     private static final long FEE = EntryEligibility.ENTRY_FEE;
     private static final int RACE_ROUNDS = 10;
@@ -160,27 +156,16 @@ class UnclaimedRewardIT {
 
     // the claim's status, and the entry's status followed by its body
     private String[] claimAndEnterTogether(User user, long claimDelayMillis) throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            Future<String> claim = executor.submit(() -> {
-                start.await();
-                Thread.sleep(claimDelayMillis);
-                return String.valueOf(claim(user).returnResult().getStatus().value());
-            });
-            Future<String> entry = executor.submit(() -> {
-                start.await();
-                EntityExchangeResult<String> result =
-                        enter(user).expectBody(String.class).returnResult();
-                return result.getStatus().value() + " " + result.getResponseBody();
-            });
-            start.countDown();
-            return new String[] {
-                claim.get(TIMEOUT_SECONDS, TimeUnit.SECONDS), entry.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            };
-        } finally {
-            executor.shutdownNow();
-        }
+        Callable<String> claim = () -> {
+            Thread.sleep(claimDelayMillis);
+            return String.valueOf(claim(user).returnResult().getStatus().value());
+        };
+        Callable<String> entry = () -> {
+            EntityExchangeResult<String> result =
+                    enter(user).expectBody(String.class).returnResult();
+            return result.getStatus().value() + " " + result.getResponseBody();
+        };
+        return Concurrently.run(List.of(claim, entry)).toArray(String[]::new);
     }
 
     private RestTestClient.ResponseSpec enter(User user) {

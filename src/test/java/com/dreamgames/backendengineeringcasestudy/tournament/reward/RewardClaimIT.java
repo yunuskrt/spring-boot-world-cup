@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.Matchmaker;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.User;
@@ -13,11 +14,6 @@ import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +29,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @Import({TestcontainersConfiguration.class, FixedClockConfiguration.class, DatabaseCleaner.class})
 class RewardClaimIT {
 
-    private static final long TIMEOUT_SECONDS = 30;
     private static final long START_COINS = 5_000;
     private static final long LEVEL_UP_COINS = 25;
     private static final int PARALLEL_REQUESTS = 20;
@@ -163,7 +158,7 @@ class RewardClaimIT {
             calls.add(() -> claim(first.getId()).returnResult().getStatus().value());
         }
 
-        List<Integer> statuses = runInParallel(calls);
+        List<Integer> statuses = Concurrently.run(calls);
 
         assertThat(statuses).filteredOn(status -> status == 200).hasSize(1);
         assertThat(statuses).filteredOn(status -> status == 409).hasSize(PARALLEL_REQUESTS - 1);
@@ -185,7 +180,7 @@ class RewardClaimIT {
                     .value());
         }
 
-        assertThat(runInParallel(calls)).containsOnly(200);
+        assertThat(Concurrently.run(calls)).containsOnly(200);
 
         User after = userRepository.findById(first.getId()).orElseThrow();
         assertThat(after.getLevel()).isEqualTo(20 + PARALLEL_REQUESTS);
@@ -256,28 +251,6 @@ class RewardClaimIT {
                 .expectBody()
                 .jsonPath("$.code")
                 .isEqualTo(code);
-    }
-
-    private static List<Integer> runInParallel(List<Callable<Integer>> calls) throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(calls.size());
-        List<Integer> statuses = new ArrayList<>();
-        try {
-            List<Future<Integer>> futures = new ArrayList<>();
-            for (Callable<Integer> call : calls) {
-                futures.add(executor.submit(() -> {
-                    start.await();
-                    return call.call();
-                }));
-            }
-            start.countDown();
-            for (Future<Integer> future : futures) {
-                statuses.add(future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            }
-        } finally {
-            executor.shutdownNow();
-        }
-        return statuses;
     }
 
     private User newUser(Country country, long coins) {

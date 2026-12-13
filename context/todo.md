@@ -21,7 +21,7 @@ This todo file is for developer-side use.
 - [x] **Phase 11 — Group Rank**: A user's rank in any tournament, past ones served from MySQL.
 - [x] **Phase 12 — Tournament Settlement**: Freeze final scores and ranks at 20:00; unfilled-group handling.
 - [x] **Phase 13 — Claim Reward**: 10,000 / 5,000 coins once, after the end; blocks re-entry until claimed.
-- [ ] **Phase 14 — Load & Concurrency Tests**: Parallel level-up, entry, matching and claim invariants.
+- [ ] 🟡 **Phase 14 — Load & Concurrency Tests**: Parallel level-up, entry, matching and claim invariants. — partially done: 14b load measurement (opt-in `-Pload`, 50/200 clients, targets)
 - [ ] **Phase 15 — Docs & Postman**: readme.md design choices, Postman collection, final Docker check.
 
 ---

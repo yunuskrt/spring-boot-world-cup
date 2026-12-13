@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.Matchmaker;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
@@ -12,12 +13,9 @@ import com.dreamgames.backendengineeringcasestudy.user.User;
 import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +32,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 class GroupLeaderboardIT {
 
     private static final String LEADERBOARD = "/api/v1/groups/{groupId}/leaderboard";
-    private static final long TIMEOUT_SECONDS = 30;
     private static final int RACE_ROUNDS = 10;
     private static final int READERS = 8;
     private static final int READS_PER_READER = 20;
@@ -219,34 +216,22 @@ class GroupLeaderboardIT {
     }
 
     private List<GroupLeaderboardResponse> readWhile(Group group, Callable<Long> join) throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(READERS + 1);
-        try {
-            List<Future<List<GroupLeaderboardResponse>>> readers = new ArrayList<>();
-            for (int i = 0; i < READERS; i++) {
-                readers.add(executor.submit(() -> {
-                    start.await();
-                    List<GroupLeaderboardResponse> seen = new ArrayList<>();
-                    for (int read = 0; read < READS_PER_READER; read++) {
-                        seen.add(groupLeaderboardService.leaderboardOf(group.id()));
-                    }
-                    return seen;
-                }));
-            }
-            Future<Long> joined = executor.submit(() -> {
-                start.await();
-                return join.call();
+        Queue<GroupLeaderboardResponse> reads = new ConcurrentLinkedQueue<>();
+        List<Callable<Object>> calls = new ArrayList<>();
+        calls.add(join::call);
+        for (int i = 0; i < READERS; i++) {
+            calls.add(() -> {
+                for (int read = 0; read < READS_PER_READER; read++) {
+                    reads.add(groupLeaderboardService.leaderboardOf(group.id()));
+                }
+                return null;
             });
-            start.countDown();
-            List<GroupLeaderboardResponse> reads = new ArrayList<>();
-            for (Future<List<GroupLeaderboardResponse>> reader : readers) {
-                reads.addAll(reader.get(TIMEOUT_SECONDS, TimeUnit.SECONDS));
-            }
-            assertThat(joined.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo(group.id());
-            return reads;
-        } finally {
-            executor.shutdownNow();
         }
+
+        List<Object> results = Concurrently.run(calls);
+
+        assertThat(results.get(0)).isEqualTo(group.id());
+        return List.copyOf(reads);
     }
 
     private void setScore(User member, int score, String lastScoredAt) {

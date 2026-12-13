@@ -126,6 +126,8 @@ The brief targets **tens of millions of daily players** and grades "consideratio
 - **Leaderboards.** Real-time reads at high load, with no full-table scan per request. Every column a hot-path query filters, joins or sorts on is indexed.
 - **Tournament boundaries.** Behaviour exactly at 00:00 and 20:00 UTC is defined and tested with a fixed `Clock`. Level-ups and entries time out after 10 seconds, so none commits later than 20:00:10. Results are final only after a 1-minute grace period, at 20:01 UTC (Phase 12a).
 
+`TournamentDayLoadIT` proves these bullets under a mixed load of one whole tournament day, and `QueryPlanIT` proves the index use (Phase 14a).
+
 ## 🛠️ Tech Stack
 
 - **Java 17**, matching the starter's Dockerfile images (`maven:3.8.8-eclipse-temurin-17`, `eclipse-temurin:17-jre`).

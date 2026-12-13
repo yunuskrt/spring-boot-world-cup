@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.FixedClockConfiguration;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.support.Concurrently;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentService;
 import com.dreamgames.backendengineeringcasestudy.tournament.entry.TournamentEntryService;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
@@ -16,11 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +29,6 @@ import org.springframework.transaction.IllegalTransactionStateException;
 @Import({TestcontainersConfiguration.class, FixedClockConfiguration.class, DatabaseCleaner.class})
 class TournamentScoringIT {
 
-    private static final long TIMEOUT_SECONDS = 30;
     private static final String CLOCK_AS_DATETIME = "2026-12-12 10:15:30.000000";
 
     @Autowired
@@ -129,7 +124,7 @@ class TournamentScoringIT {
             calls.add(() -> userService.levelUp(member.getId()));
         }
 
-        runInParallel(calls);
+        Concurrently.run(calls);
 
         assertThat(levelAndCoins(member)).containsExactly(70, 4_000L + 1_250L);
         assertThat(participationOf(member)).containsEntry("score", 50);
@@ -148,7 +143,7 @@ class TournamentScoringIT {
         }
         calls.add(() -> tournamentEntryService.enter(fifth.getId()));
 
-        runInParallel(calls);
+        Concurrently.run(calls);
 
         assertThat(levelAndCoins(member)).containsExactly(40, 4_000L + 500L);
         Map<String, Object> participation = participationOf(member);
@@ -185,26 +180,6 @@ class TournamentScoringIT {
     private void levelUp(User user, int times) {
         for (int i = 0; i < times; i++) {
             userService.levelUp(user.getId());
-        }
-    }
-
-    private void runInParallel(List<Callable<Object>> calls) throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(calls.size());
-        try {
-            List<Future<Object>> futures = new ArrayList<>();
-            for (Callable<Object> call : calls) {
-                futures.add(executor.submit(() -> {
-                    start.await();
-                    return call.call();
-                }));
-            }
-            start.countDown();
-            for (Future<Object> future : futures) {
-                future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            }
-        } finally {
-            executor.shutdownNow();
         }
     }
 
