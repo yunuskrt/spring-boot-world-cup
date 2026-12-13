@@ -2,7 +2,7 @@
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
@@ -67,5 +67,7 @@ Settled on 2026-12-13.
   - `./mvnw spotless:apply && ./mvnw verify` passes, every earlier phase's tests included.
   - The parallel claim-and-entry test repeated 15 times without a failure.
   - `git diff --exit-code main -- src/main/java/com/dreamgames/backendengineeringcasestudy/controller/StatusController.java`: no change.
+- **Deviations recorded during implementation:**
+  - `manual-api-testing.md`: Phase 13a's rewrite had already removed the Phase 13 row "1st or 2nd place, entering the next day without claiming", so the `UNCLAIMED_REWARD` note is a sentence after the Phase 13 table instead.
 
 ## History

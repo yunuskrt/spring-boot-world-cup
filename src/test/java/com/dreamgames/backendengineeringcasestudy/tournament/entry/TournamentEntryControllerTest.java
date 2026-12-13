@@ -76,7 +76,13 @@ class TournamentEntryControllerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"TOURNAMENT_NOT_ACTIVE, 409", "ALREADY_ENTERED, 409", "LEVEL_TOO_LOW, 422", "INSUFFICIENT_COINS, 422"})
+    @CsvSource({
+        "TOURNAMENT_NOT_ACTIVE, 409",
+        "ALREADY_ENTERED, 409",
+        "UNCLAIMED_REWARD, 409",
+        "LEVEL_TOO_LOW, 422",
+        "INSUFFICIENT_COINS, 422"
+    })
     void mapsEachRejectionToTheContractStatus(ErrorCode code, int status) throws Exception {
         when(tournamentEntryService.enter(42)).thenThrow(new EntryRejectedException(code));
 

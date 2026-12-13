@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.dreamgames.backendengineeringcasestudy.common.ErrorCode;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentInfo;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.FeeRefunder;
+import com.dreamgames.backendengineeringcasestudy.tournament.group.LastEntry;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.Matchmaker;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.ParticipationRepository;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
@@ -33,6 +34,8 @@ class EntryRegistrarTest {
     private static final long TOURNAMENT_ID = 7L;
     private static final long GROUP_ID = 3L;
     private static final Instant NOW = Instant.parse("2026-12-12T10:15:30Z");
+    private static final Instant YESTERDAY_ENDS_AT = Instant.parse("2026-12-11T20:00:00Z");
+    private static final Instant STARTED_AT = Instant.parse("2026-12-11T08:00:00Z");
     private static final TournamentInfo TOURNAMENT = new TournamentInfo(
             TOURNAMENT_ID,
             LocalDate.of(2026, 12, 12),
@@ -53,6 +56,42 @@ class EntryRegistrarTest {
                 .thenReturn(true);
 
         expectRejection(ErrorCode.ALREADY_ENTERED);
+    }
+
+    @Test
+    void anEarlierEntryTodayIsReportedBeforeAnUnclaimedResult() {
+        givenUser(20, 5_000);
+        givenLastEntry(STARTED_AT, null);
+        when(participationRepository.existsByTournamentIdAndUserId(TOURNAMENT_ID, USER_ID))
+                .thenReturn(true);
+
+        expectRejection(ErrorCode.ALREADY_ENTERED);
+    }
+
+    @Test
+    void rejectsAnUnclaimedResultBeforeCheckingEligibility() {
+        givenUser(19, 0);
+        givenLastEntry(STARTED_AT, null);
+
+        expectRejection(ErrorCode.UNCLAIMED_REWARD);
+    }
+
+    @Test
+    void aClaimedResultDoesNotBlockTheEntry() {
+        givenUser(20, 1_000);
+        givenLastEntry(STARTED_AT, Instant.parse("2026-12-11T21:00:00Z"));
+        givenEntrySucceeds();
+
+        assertThat(registrar.register(USER_ID, TOURNAMENT)).isEqualTo(GROUP_ID);
+    }
+
+    @Test
+    void aGroupThatNeverStartedDoesNotBlockTheEntry() {
+        givenUser(20, 1_000);
+        givenLastEntry(null, null);
+        givenEntrySucceeds();
+
+        assertThat(registrar.register(USER_ID, TOURNAMENT)).isEqualTo(GROUP_ID);
     }
 
     @Test
@@ -81,6 +120,7 @@ class EntryRegistrarTest {
         order.verify(userRepository).findByIdForUpdate(USER_ID);
         order.verify(feeRefunder).refundPending(USER_ID, NOW);
         order.verify(participationRepository).existsByTournamentIdAndUserId(TOURNAMENT_ID, USER_ID);
+        order.verify(participationRepository).findLastEntry(USER_ID);
         order.verify(userRepository).chargeFee(USER_ID, EntryEligibility.ENTRY_FEE);
         order.verify(matchmaker).join(TOURNAMENT_ID, USER_ID, Country.FRANCE);
     }
@@ -108,6 +148,16 @@ class EntryRegistrarTest {
         User user = new User("player_42", level, coins, Country.FRANCE);
         ReflectionTestUtils.setField(user, "id", USER_ID);
         when(userRepository.findByIdForUpdate(USER_ID)).thenReturn(Optional.of(user));
+    }
+
+    private void givenLastEntry(Instant startedAt, Instant rewardClaimedAt) {
+        when(participationRepository.findLastEntry(USER_ID))
+                .thenReturn(Optional.of(new LastEntry(9L, 2L, YESTERDAY_ENDS_AT, startedAt, rewardClaimedAt)));
+    }
+
+    private void givenEntrySucceeds() {
+        when(userRepository.chargeFee(USER_ID, EntryEligibility.ENTRY_FEE)).thenReturn(1);
+        when(matchmaker.join(TOURNAMENT_ID, USER_ID, Country.FRANCE)).thenReturn(GROUP_ID);
     }
 
     private void expectRejection(ErrorCode code) {

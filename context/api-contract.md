@@ -54,7 +54,7 @@ Every error response, for every endpoint except `/status`, has this one body:
 | `USERNAME_TAKEN` | 409 | Another user already has this username, regardless of case |
 | `TOURNAMENT_NOT_ACTIVE` | 409 | Entry attempted outside 00:00–20:00 UTC |
 | `ALREADY_ENTERED` | 409 | The user is already in a group of the current tournament |
-| `UNCLAIMED_REWARD` | 409 | The user has an unclaimed reward from their last tournament (T8) **⚠️ OQ 4** |
+| `UNCLAIMED_REWARD` | 409 | The user hasn't claimed their last tournament's result: any place in a group that started (T8) |
 | `TOURNAMENT_NOT_ENDED` | 409 | A reward is claimed before its tournament's results are final, at 20:01 UTC (T7) |
 | `NO_REWARD_TO_CLAIM` | 409 | The user's last group never started (its refund already paid), or the user never entered |
 | `REWARD_ALREADY_CLAIMED` | 409 | The user's last reward has already been paid |
@@ -100,7 +100,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   1. `USER_NOT_FOUND`
   2. `TOURNAMENT_NOT_ACTIVE`
   3. `ALREADY_ENTERED`
-  4. `UNCLAIMED_REWARD` (added with Phase 13; until then entry goes straight to check 5)
+  4. `UNCLAIMED_REWARD`
   5. `LEVEL_TOO_LOW`
   6. `INSUFFICIENT_COINS`
 - After check 1, a pending refund from the user's last tournament is paid (see endpoint 2). Check 6 counts it, and a rejected entry rolls it back.
@@ -115,7 +115,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 ### 4. Claim reward — `POST /api/v1/users/{userId}/reward-claims`
 
 - Claims the result of the user's **last** tournament, the one T8 refers to. The server finds that tournament itself, so the client sends no tournament id.
-- T8 makes sure there is at most one unclaimed result at a time **⚠️ OQ 4**.
+- T8 makes sure there is at most one unclaimed result at a time: entry is refused until it is claimed (endpoint 3, check 4).
 - After check 1, a pending refund from an unfilled group is paid (see endpoint 2). The claim then answers `200` with the refund in the progress, and checks nothing else.
 - Checks run in this order:
   1. `USER_NOT_FOUND`
@@ -123,7 +123,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   3. `TOURNAMENT_NOT_ENDED` (results not final yet, before 20:01 UTC)
   4. `NO_REWARD_TO_CLAIM` (the group never started, and its refund was already paid)
   5. `REWARD_ALREADY_CLAIMED`
-- On success it pays 10,000 coins for 1st place or 5,000 for 2nd (G4) and returns the updated progress. 3rd to 5th place also claim, with `200` and no coins: that settles the tournament **⚠️ OQ 4**. Rank follows the tie rule in Conventions.
+- On success it pays 10,000 coins for 1st place or 5,000 for 2nd (G4) and returns the updated progress. 3rd to 5th place also claim, with `200` and no coins: that settles the tournament, so the user can enter again. Rank follows the tie rule in Conventions.
 - Of several parallel claims, for any place, exactly one succeeds and pays once. The others get `REWARD_ALREADY_CLAIMED`.
 
 ### 5. Get group rank — `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank`

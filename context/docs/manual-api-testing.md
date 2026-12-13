@@ -239,7 +239,7 @@ Expect **1 × 201** and **9 × 409**, then **4500**: 5,475 − 1,000 + 25, the f
 
 - `INSUFFICIENT_COINS`: a user can't drop below 1,000 coins without playing several tournaments. The automated tests cover it.
 - `TOURNAMENT_NOT_ACTIVE`: only happens after 20:00 UTC (see [Time](#time)). The automated tests cover it.
-- `UNCLAIMED_REWARD`: arrives with Phase 13.
+- `UNCLAIMED_REWARD`: any place in a started group entering the next day without claiming. It needs the next day, so the automated tests cover it.
 
 ## Phase 08 — Tournament Scoring
 
@@ -444,6 +444,8 @@ db "SELECT user_id, reward_claimed_at FROM participations WHERE user_id IN ($O2,
 | `reward_claimed_at` | Set for `$O2`, `$A` and `$O1`; `NULL` for `$O3` and `$O4`, who haven't claimed |
 
 If the Phase 12 section was skipped, `claim $S1` pays the pending refund instead: **200**, coins +1,000. A second claim then gets `NO_REWARD_TO_CLAIM`.
+
+Any place in a started group that enters the next day without claiming gets **409** `UNCLAIMED_REWARD`. It needs the next day, so the automated tests cover it.
 
 ## Phase 14 — Load & Concurrency Tests
 

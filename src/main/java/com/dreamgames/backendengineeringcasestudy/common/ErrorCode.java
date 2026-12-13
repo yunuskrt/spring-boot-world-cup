@@ -14,6 +14,7 @@ public enum ErrorCode {
     USERNAME_TAKEN(HttpStatus.CONFLICT, "This username is already taken."),
     TOURNAMENT_NOT_ACTIVE(HttpStatus.CONFLICT, "No tournament is running. Entry is open from 00:00 to 20:00 UTC."),
     ALREADY_ENTERED(HttpStatus.CONFLICT, "You have already entered today's tournament."),
+    UNCLAIMED_REWARD(HttpStatus.CONFLICT, "Claim your last tournament's result before entering a new one."),
     GROUP_NOT_STARTED(HttpStatus.CONFLICT, "This group has not started, so it has no ranks."),
     TOURNAMENT_NOT_ENDED(HttpStatus.CONFLICT, "This tournament's results are not final yet."),
     NO_REWARD_TO_CLAIM(HttpStatus.CONFLICT, "Your last tournament has no reward to claim."),

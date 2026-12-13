@@ -44,6 +44,9 @@ public class EntryRegistrar {
         if (participationRepository.existsByTournamentIdAndUserId(tournament.id(), userId)) {
             throw new EntryRejectedException(ErrorCode.ALREADY_ENTERED);
         }
+        if (hasUnclaimedResult(userId)) {
+            throw new EntryRejectedException(ErrorCode.UNCLAIMED_REWARD);
+        }
         // the refund changed coins in SQL; the locked entity still has the old value
         rejectIfIneligible(user.getLevel(), user.getCoins() + refunded);
         // charge before join: the country lock is held to commit, keep it short
@@ -51,6 +54,14 @@ public class EntryRegistrar {
             throw new IllegalStateException("Entry fee not charged");
         }
         return matchmaker.join(tournament.id(), userId, user.getCountry());
+    }
+
+    // every place in a started group claims; an unfilled one was refunded
+    private boolean hasUnclaimedResult(long userId) {
+        return participationRepository
+                .findLastEntry(userId)
+                .filter(entry -> entry.startedAt() != null && entry.rewardClaimedAt() == null)
+                .isPresent();
     }
 
     private static void rejectIfIneligible(int level, long coins) {

@@ -64,7 +64,7 @@ Copied from the brief. The numbers are exact.
   - the tournament is currently running;
   - the user is level 20 or higher;
   - the user has at least 1,000 coins;
-  - the user has claimed their last tournament's rewards.
+  - the user has claimed their last tournament's result, for any place in a group that started (Open Question 4).
 
   A pending refund from the user's last tournament is paid first, and the coins check counts it (Open Question 3).
 
@@ -186,7 +186,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 4. **"Claim before re-entry" for users with nothing to claim.** T8 blocks entry until the last rewards are claimed, but 3rd–5th place win nothing.
    - **Recommended:** Only 1st and 2nd place have a claimable reward, and only an unclaimed 1st- or 2nd-place reward blocks entry. 3rd–5th place and unfilled groups don't block.
-   - **Status:** Open
+   - **Decided (Phase 13b):** against the recommendation. Every place in a group that started claims; 3rd to 5th get `200` with no coins. Until then, entry gets `UNCLAIMED_REWARD` (409). Unfilled groups are settled by their refund (Open Question 3) and never block.
+   - **Status:** Decided
 
 5. **Entering outside the tournament window.** The brief doesn't say what EnterTournament does between 20:00 and 00:00 UTC.
    - **Recommended:** Reject with a typed error (e.g. `TOURNAMENT_NOT_ACTIVE`, HTTP 409). Entry is allowed until just before 20:00 UTC, even though a late group may not fill (see 3).
