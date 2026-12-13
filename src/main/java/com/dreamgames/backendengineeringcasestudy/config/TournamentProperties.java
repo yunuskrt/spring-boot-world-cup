@@ -19,7 +19,7 @@ public record TournamentProperties(
                 || resultsGrace.compareTo(Duration.ofSeconds(TransactionTimeouts.WRITE_SECONDS)) > 0;
     }
 
-    // refunds look only at the newest entry: results must be final before the next entry
+    // refunds read only the newest entry: results final before the next one
     @AssertTrue(message = "must end before the next tournament opens") public boolean isResultsGraceWithinOvernightBreak() {
         Duration overnightBreak =
                 Duration.ofDays(1).minus(Duration.between(TournamentSchedule.START, TournamentSchedule.END));

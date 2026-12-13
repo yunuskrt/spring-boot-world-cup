@@ -75,7 +75,7 @@
 - Unit tests sit in the mirrored package under `src/test/java`. They start no Spring context and touch no network and no database.
 - Pure rule classes have **mandatory** coverage: happy path, every rejection, every boundary (exactly at a limit, one below it, one above it).
 - Slice tests (`@WebMvcTest`, `@DataJpaTest`) only when the mapping or the query _is_ the logic.
-- Integration tests are `*IT.java`, run by `./mvnw verify`, with Testcontainers for real MySQL or Redis. Never against shared data.
+- Integration tests are `*IT.java`, run by `./mvnw verify`, with Testcontainers for real MySQL. Never against shared data. The one exception is `@Tag("load")` tests, which run only with `./mvnw verify -Pload`.
 - Time and randomness are pinned through a fixed `Clock` and a seeded `RandomGenerator`.
 - Concurrency-sensitive writes get a test that fires parallel requests and asserts the invariant.
 

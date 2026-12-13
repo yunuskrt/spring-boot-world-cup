@@ -31,7 +31,7 @@ class QueryPlanIT {
     private static final int SHARDS = 16;
     private static final long DAY_ONE = 1;
     private static final long DAY_TWO = 2;
-    // day one: users 1..10,000; day two: the next 9,800, the rest never entered
+    // day one: users 1..10,000; day two: the next 9,800; the rest never enter
     private static final int DAY_ONE_USERS = GROUPS_PER_DAY * GROUP_SIZE;
     private static final int DAY_TWO_FULL_USERS = FULL_GROUPS_DAY_TWO * GROUP_SIZE;
     private static final int DAY_TWO_OPEN_USERS = (GROUPS_PER_DAY - FULL_GROUPS_DAY_TWO) * OPEN_GROUP_MEMBERS;

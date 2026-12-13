@@ -47,7 +47,7 @@ public class EntryRegistrar {
         if (hasUnclaimedResult(userId)) {
             throw new EntryRejectedException(ErrorCode.UNCLAIMED_REWARD);
         }
-        // the refund changed coins in SQL; the locked entity still has the old value
+        // the refund changed coins in SQL; the locked entity has the old value
         rejectIfIneligible(user.getLevel(), user.getCoins() + refunded);
         // charge before join: the country lock is held to commit, keep it short
         if (userRepository.chargeFee(userId, EntryEligibility.ENTRY_FEE) != 1) {

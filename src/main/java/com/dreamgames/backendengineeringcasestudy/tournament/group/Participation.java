@@ -80,12 +80,4 @@ public class Participation {
     public Instant getLastScoredAt() {
         return lastScoredAt;
     }
-
-    public Instant getRefundedAt() {
-        return refundedAt;
-    }
-
-    public Instant getRewardClaimedAt() {
-        return rewardClaimedAt;
-    }
 }

@@ -23,8 +23,7 @@ public class Matchmaker {
         this.clock = clock;
     }
 
-    // a lane's groups are only joined under its country lock, so same-country
-    // entries in different lanes never meet in one group
+    // joins hold the lane's country lock, so no group gets a country twice
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public long join(long tournamentId, long userId, Country country) {
         int lane = lockLane(tournamentId, country);

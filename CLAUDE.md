@@ -22,6 +22,7 @@ A single Spring Boot service. MySQL is the record and the only data source (Open
 - **Full stack**: `docker compose up --build`
 - **Build + every check**: `./mvnw verify` (unit + integration tests, Spotless check, Checkstyle). Needs Docker running: integration tests use Testcontainers MySQL.
 - **Unit tests**: `./mvnw test`, one class: `./mvnw test -Dtest=ClassNameTest`
+- **Load measurement**: `./mvnw verify -Pload` runs only `LoadMeasurementIT` (`-Dload.clients=50` for one level). Not part of `./mvnw verify`.
 - **Format**: `./mvnw spotless:apply`
 - **Lint**: `./mvnw checkstyle:check`
 

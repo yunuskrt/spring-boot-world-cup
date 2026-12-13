@@ -176,7 +176,7 @@ class TournamentDayLoadIT {
         runShuffled(calls);
     }
 
-    // stage 4: claims, some repeated; one level-up per unfilled member pays the refund
+    // stage 4: claims, some repeated; an unfilled member's level-up refunds
     private void settleResults() throws Exception {
         clock.set(RESULTS);
         List<Callable<Outcome>> calls = new ArrayList<>();
@@ -329,7 +329,7 @@ class TournamentDayLoadIT {
         }
     }
 
-    // a never-claimer is always refused; a held-back one only if it lost the race
+    // a never-claimer is always refused; a held-back one if it lost the race
     private void assertReEntry() {
         long dayTwo = jdbcTemplate.queryForObject(
                 "SELECT id FROM tournaments WHERE tournament_date = '2026-12-13'", Long.class);
@@ -372,7 +372,7 @@ class TournamentDayLoadIT {
         return rewards;
     }
 
-    // held back: claim in stage 5, racing their entry; never: don't claim at all
+    // held back: claim in stage 5, racing their entry; never: no claim at all
     private void pickClaimersToHoldBack() {
         List<Long> members = new ArrayList<>(startedMembers);
         Collections.sort(members);

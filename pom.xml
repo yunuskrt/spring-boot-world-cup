@@ -28,8 +28,8 @@
 	</scm>
 	<properties>
 		<java.version>17</java.version>
-			<!-- Known-good versions when this guide was written. Bump to the latest
-			(`./mvnw versions:display-plugin-updates`) and re-run `./mvnw verify`. -->
+		<!-- Plugin versions checked in Phase 01. Bump them with
+		`./mvnw versions:display-plugin-updates`, then re-run `./mvnw verify`. -->
 		<spotless.version>3.2.0</spotless.version>
 		<palantir-java-format.version>2.89.0</palantir-java-format.version>
 		<maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>

@@ -22,7 +22,7 @@ public final class Concurrently {
         return run(Collections.nCopies(times, call));
     }
 
-    // every call waits on one latch, so they start as close together as possible
+    // every call waits on one latch, so they start as close together as can be
     public static <T> List<T> run(List<Callable<T>> calls) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(Math.min(calls.size(), MAX_THREADS));
