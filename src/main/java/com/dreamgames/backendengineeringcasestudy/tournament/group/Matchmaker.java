@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class Matchmaker {
 
     private static final String NEW_GROUP_LOCK = "NEW_GROUP";
+    private static final int FIRST_LANE = 0;
 
     private final TournamentGroupRepository groupRepository;
     private final ParticipationRepository participationRepository;
@@ -22,12 +23,14 @@ public class Matchmaker {
         this.clock = clock;
     }
 
+    // a lane's groups are only joined under its country lock, so same-country
+    // entries in different lanes never meet in one group
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public long join(long tournamentId, long userId, Country country) {
-        groupRepository.lock(country.name());
+        int lane = lockLane(tournamentId, country);
         long groupId = groupRepository
-                .findOpenGroupWithout(tournamentId, country.name())
-                .orElseGet(() -> openGroup(tournamentId, country));
+                .findOpenGroupWithout(tournamentId, lane, country.name())
+                .orElseGet(() -> openGroup(tournamentId, lane, country));
         // lock the group before the insert's FK check takes a shared lock on it
         groupRepository.addMember(groupId);
         participationRepository.save(new Participation(tournamentId, groupId, userId, country));
@@ -35,13 +38,24 @@ public class Matchmaker {
         return groupId;
     }
 
-    private long openGroup(long tournamentId, Country country) {
-        // another country may have just opened one; look again under the lock
-        groupRepository.lock(NEW_GROUP_LOCK);
+    // the oldest group's lane when free, else any free lane, else wait for it
+    private int lockLane(long tournamentId, Country country) {
+        int preferred = groupRepository
+                .findOpenLaneWithout(tournamentId, country.name())
+                .orElse(FIRST_LANE);
         return groupRepository
-                .findOpenGroupWithout(tournamentId, country.name())
+                .tryLockLane(country.name(), preferred)
+                .or(() -> groupRepository.tryLockAnyLane(country.name()))
+                .orElseGet(() -> groupRepository.lockLane(country.name(), preferred));
+    }
+
+    private long openGroup(long tournamentId, int lane, Country country) {
+        // another country may have just opened one; look again under the lock
+        groupRepository.lockLane(NEW_GROUP_LOCK, lane);
+        return groupRepository
+                .findOpenGroupWithout(tournamentId, lane, country.name())
                 .orElseGet(() -> groupRepository
-                        .save(TournamentGroup.openIn(tournamentId))
+                        .save(TournamentGroup.openIn(tournamentId, lane))
                         .getId());
     }
 }

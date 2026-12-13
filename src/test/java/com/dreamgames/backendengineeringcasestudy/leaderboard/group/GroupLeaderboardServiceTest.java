@@ -27,7 +27,7 @@ class GroupLeaderboardServiceTest {
     @Test
     void combinesTheGroupWithItsEntries() {
         List<GroupLeaderboardEntry> entries = List.of(new GroupLeaderboardEntry(42L, "player_42", Country.FRANCE, 0));
-        when(groupRepository.findById(GROUP_ID)).thenReturn(Optional.of(TournamentGroup.openIn(TOURNAMENT_ID)));
+        when(groupRepository.findById(GROUP_ID)).thenReturn(Optional.of(TournamentGroup.openIn(TOURNAMENT_ID, 0)));
         when(participationRepository.findGroupEntries(GROUP_ID)).thenReturn(entries);
 
         assertThat(service.leaderboardOf(GROUP_ID))

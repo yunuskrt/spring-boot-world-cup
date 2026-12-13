@@ -106,7 +106,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 - After check 1, a pending refund from the user's last tournament is paid (see endpoint 2). Check 6 counts it, and a rejected entry rolls it back.
 - On success:
   - the 1,000-coin fee is taken (T2);
-  - the user goes into a group with no one from their country yet (T3): the oldest such group, or a new one;
+  - the user goes into a group with no one from their country yet (T3): the oldest such group, or a new one. Under parallel entries it is the oldest in the matchmaking lane the entry locks (one of 8 per country), so a few more groups may open;
   - the response is `201` with that group's leaderboard. A group still waiting for players has `startedAt: null`, and every member has score 0.
 - A failed entry takes no coins.
 - A group whose fifth member joins at or after 20:00 UTC never starts. It has no ranks and no rewards.

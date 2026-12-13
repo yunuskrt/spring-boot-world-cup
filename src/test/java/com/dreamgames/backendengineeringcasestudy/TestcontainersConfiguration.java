@@ -9,7 +9,7 @@ import org.testcontainers.utility.MountableFile;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
-    private static final String MYSQL_IMAGE = "mysql:8.0.28";
+    private static final String MYSQL_IMAGE = "mysql:8.0.28-oracle";
     private static final String DUMP_FILE = "mysql-db-dump.sql";
 
     @Bean

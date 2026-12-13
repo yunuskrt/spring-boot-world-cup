@@ -168,7 +168,7 @@ class EnterTournamentIT {
     }
 
     @Test
-    void parallelEntriesTenPerCountryFillTenStartedGroups() throws Exception {
+    void parallelEntriesTenPerCountryAllLandInWellFormedGroups() throws Exception {
         List<User> users = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             for (Country country : Country.values()) {
@@ -178,13 +178,19 @@ class EnterTournamentIT {
 
         List<Integer> statuses = enterInParallel(users);
 
+        // parallel entries may spread over matchmaking lanes, so more groups
         assertThat(statuses).containsOnly(201).hasSize(50);
+        assertThat(jdbcTemplate.queryForObject("SELECT SUM(member_count) FROM tournament_groups", Integer.class))
+                .isEqualTo(50);
         assertThat(jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM tournament_groups" + " WHERE member_count = 5 AND started_at IS NOT NULL",
+                        "SELECT COUNT(*) FROM tournament_groups WHERE (member_count = 5) <> (started_at IS NOT NULL)",
                         Integer.class))
-                .isEqualTo(10);
-        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tournament_groups", Integer.class))
-                .isEqualTo(10);
+                .isZero();
+        assertThat(jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM (SELECT group_id FROM participations GROUP BY group_id"
+                                + " HAVING COUNT(*) <> COUNT(DISTINCT country)) duplicates",
+                        Integer.class))
+                .isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE coins = ?", Integer.class, AFTER_FEE))
                 .isEqualTo(50);
     }

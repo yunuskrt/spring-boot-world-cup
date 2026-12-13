@@ -128,6 +128,8 @@ The brief targets **tens of millions of daily players** and grades "consideratio
 
 `TournamentDayLoadIT` proves these bullets under a mixed load of one whole tournament day, and `QueryPlanIT` proves the index use (Phase 14a).
 
+Measured on one M1 laptop (`./mvnw verify -Pload`, Phase 14b), 0 errors: at 50 clients, level-ups 681/s (p95 118 ms), reads p95 under 50 ms, claims p95 81 ms; at 200 clients, level-ups 787/s (p95 521 ms) and entries 415/s (p95 1.0 s), limited by the shared laptop and commit time.
+
 ## 🛠️ Tech Stack
 
 - **Java 17**, matching the starter's Dockerfile images (`maven:3.8.8-eclipse-temurin-17`, `eclipse-temurin:17-jre`).
@@ -221,6 +223,7 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 10. **Matchmaking order.** The brief says groups form "when five users from different countries are matched" but not how.
     - **Recommended:** A user joins the oldest group of the current tournament that has no one from their country yet. If there is none, a new group is opened. The group begins when its fifth member joins.
     - **Decided (Phase 07a):** as recommended. Same-country entries wait on a per-country lock row, so each one sees every earlier same-country join.
+    - **Changed (Phase 14b):** each country's lock row is split into 8 lanes. An entry joins the oldest group without its country in the lane it locks, preferring the lane of the tournament's oldest such group. Uncontended entries all use lane 0, so the order is as above; under load, lanes may open more groups.
     - **Status:** Decided
 
 11. **Concurrency mechanisms.** The brief requires correctness at high load but names no mechanism.
@@ -233,7 +236,7 @@ Each question lists what the brief leaves undecided and a recommended answer. No
     - **Decided so far:**
       - Level-ups (Phase 05): one atomic `UPDATE … SET level = level + 1, coins = coins + 25`, then a read-back in the same transaction.
       - Tournament rows (Phase 06): insert-if-absent on the unique date (`INSERT … ON DUPLICATE KEY UPDATE`).
-      - Matchmaking (Phase 07a): a per-country lock row, then the oldest open group without that country; unique (group, country) and (tournament, user) keys as the safety net.
+      - Matchmaking (Phase 07a): a per-country lock row, then the oldest open group without that country; unique (group, country) and (tournament, user) keys as the safety net. Phase 14b splits the lock row into 8 lanes, taken with `FOR UPDATE SKIP LOCKED`.
       - Entry fee (Phase 07b): user row lock, then `coins = coins - 1000 WHERE coins >= 1000`.
       - Scoring (Phase 08): one atomic `UPDATE … JOIN` that adds the point only when the group has started, in the level-up's transaction (read committed).
       - Country totals (Phase 10): one atomic upsert (`score = score + 1`) on one of 16 counter rows per country, in the level-up's transaction, as its last lock.

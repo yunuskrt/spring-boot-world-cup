@@ -9,6 +9,7 @@ import com.dreamgames.backendengineeringcasestudy.tournament.group.Participation
 import com.dreamgames.backendengineeringcasestudy.user.UserNotFoundException;
 import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -30,7 +31,8 @@ public class GroupRankService {
         this.tournamentRepository = tournamentRepository;
     }
 
-    @Transactional(readOnly = true)
+    // the leaderboard it reads joins this transaction: same snapshot rule
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public GroupRankResponse rankOf(long userId, long tournamentId) {
         Participation participation = participationRepository
                 .findByTournamentIdAndUserId(tournamentId, userId)

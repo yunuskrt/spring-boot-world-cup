@@ -4,6 +4,7 @@ import com.dreamgames.backendengineeringcasestudy.tournament.group.Participation
 import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentGroup;
 import com.dreamgames.backendengineeringcasestudy.tournament.group.TournamentGroupRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -18,8 +19,8 @@ public class GroupLeaderboardService {
         this.participationRepository = participationRepository;
     }
 
-    // one snapshot, so startedAt and the entries agree
-    @Transactional(readOnly = true)
+    // one snapshot, so startedAt and the entries agree; the pool default is RC
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public GroupLeaderboardResponse leaderboardOf(long groupId) {
         TournamentGroup group = groupRepository.findById(groupId).orElseThrow(GroupNotFoundException::new);
         return new GroupLeaderboardResponse(

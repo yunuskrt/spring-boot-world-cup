@@ -26,10 +26,13 @@ CREATE TABLE IF NOT EXISTS tournament_groups (
     tournament_id BIGINT      NOT NULL,
     member_count  INT         NOT NULL,
     started_at    DATETIME(6) NULL,
+    lane          INT         NOT NULL DEFAULT 0,
     PRIMARY KEY (id),
     KEY idx_tournament_groups_open (tournament_id, started_at, id),
+    KEY idx_tournament_groups_lane (tournament_id, lane, started_at, id),
     CONSTRAINT fk_tournament_groups_tournament FOREIGN KEY (tournament_id) REFERENCES tournaments (id),
-    CONSTRAINT chk_tournament_groups_members CHECK (member_count BETWEEN 0 AND 5)
+    CONSTRAINT chk_tournament_groups_members CHECK (member_count BETWEEN 0 AND 5),
+    CONSTRAINT chk_tournament_groups_lane CHECK (lane >= 0)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 CREATE TABLE IF NOT EXISTS participations (
@@ -64,11 +67,18 @@ CREATE TABLE IF NOT EXISTS country_scores (
     CONSTRAINT chk_country_scores_country CHECK (country IN ('TURKEY', 'UNITED_STATES', 'UNITED_KINGDOM', 'FRANCE', 'GERMANY'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
+-- one row per country (and NEW_GROUP) per matchmaking lane; lanes 0 to 7
 CREATE TABLE IF NOT EXISTS matchmaking_locks (
     name VARCHAR(20) NOT NULL,
-    PRIMARY KEY (name)
+    lane INT         NOT NULL,
+    PRIMARY KEY (name, lane)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
-INSERT INTO matchmaking_locks (name)
-VALUES ('TURKEY'), ('UNITED_STATES'), ('UNITED_KINGDOM'), ('FRANCE'), ('GERMANY'), ('NEW_GROUP')
-ON DUPLICATE KEY UPDATE name = name;
+INSERT INTO matchmaking_locks (name, lane)
+WITH RECURSIVE lanes (lane) AS (SELECT 0 UNION ALL SELECT lane + 1 FROM lanes WHERE lane < 7)
+SELECT seed.name, seed.lane
+FROM (SELECT n.name, lanes.lane
+      FROM (SELECT 'TURKEY' AS name UNION ALL SELECT 'UNITED_STATES' UNION ALL SELECT 'UNITED_KINGDOM'
+            UNION ALL SELECT 'FRANCE' UNION ALL SELECT 'GERMANY' UNION ALL SELECT 'NEW_GROUP') n
+      CROSS JOIN lanes) AS seed
+ON DUPLICATE KEY UPDATE lane = seed.lane;

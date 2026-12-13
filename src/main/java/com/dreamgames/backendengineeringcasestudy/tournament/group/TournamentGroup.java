@@ -27,14 +27,18 @@ public class TournamentGroup {
     @Column(name = "started_at")
     private Instant startedAt;
 
+    @Column(name = "lane", nullable = false)
+    private int lane;
+
     protected TournamentGroup() {}
 
-    private TournamentGroup(long tournamentId) {
+    private TournamentGroup(long tournamentId, int lane) {
         this.tournamentId = tournamentId;
+        this.lane = lane;
     }
 
-    public static TournamentGroup openIn(long tournamentId) {
-        return new TournamentGroup(tournamentId);
+    public static TournamentGroup openIn(long tournamentId, int lane) {
+        return new TournamentGroup(tournamentId, lane);
     }
 
     public Long getId() {
@@ -51,5 +55,9 @@ public class TournamentGroup {
 
     public Instant getStartedAt() {
         return startedAt;
+    }
+
+    public int getLane() {
+        return lane;
     }
 }

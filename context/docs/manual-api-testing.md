@@ -28,6 +28,7 @@ docker compose down
 ```
 
 - Compose keeps no MySQL data between runs, so every `docker compose up` starts with an empty database.
+- `mysql-db-dump.sql` runs only when the `mysqldb` container is created. After a schema change (Phase 14b added `tournament_groups.lane`), run `docker compose down` first: `up --build` alone keeps the old container and its old schema, and the app then fails its schema check at startup.
 - The examples use `jq` to pick fields out of JSON (`brew install jq`). It's optional.
 - Add `-i` to any `curl` to see the HTTP status line.
 
@@ -47,7 +48,7 @@ docker compose down
 | **11 Group Rank** | **Yes** | `GET /api/v1/users/{userId}/tournaments/{tournamentId}/rank` |
 | **12 Tournament Settlement** | **Yes**, after 20:01 UTC | Unfilled groups' fees come back on the next level-up (see [Time](#time)) |
 | **13 Claim Reward** | **Yes**, after 20:01 UTC | `POST /api/v1/users/{id}/reward-claims` |
-| 14 Load & Concurrency Tests | Optional | Parallel `curl` loops |
+| 14 Load & Concurrency Tests | Optional | Parallel `curl` loops: level-ups, entries (00:00–20:00 UTC), claims |
 | 15 Docs & Postman | **Full run** | The whole Postman collection, start to finish |
 
 Every error response, except from `/status`, has this shape:
@@ -454,14 +455,96 @@ The proof is automated, and runs in `./mvnw verify`:
 - `TournamentDayLoadIT` runs one tournament day over HTTP, every stage in parallel: entries, play, level-ups after 20:00, claims and refunds at 20:01, and the next day's entries. It then checks coins, levels, groups, scores, country totals, claims, refunds and re-entry against MySQL.
 - `QueryPlanIT` fills MySQL with 20,000 users and runs `EXPLAIN` on every hot-path statement: no full scan, and each one uses its named index.
 
-Optional by hand: the `xargs -P` loops in Phases 05 and 13 are the manual version, and the same loop works for entries:
+Load numbers are opt-in: `./mvnw verify -Pload` runs only `LoadMeasurementIT`, five scenarios at 50 and 200 clients, and prints a table per scenario (`-Dload.clients=50` for one level). The recorded tables are in `context/features/phase-14b-load-measurement.md`.
 
-| Invariant | Manual check |
+### By hand
+
+Three parallel `curl` checks against the running stack. Each stands alone and creates its own users, so they can run in any order on one fresh stack (`docker compose down`, then `docker compose up --build -d`). They need `jq`, and run from the project folder so `docker compose exec` finds `mysqldb`. One helper for all three:
+
+```bash
+db() { docker compose exec -T mysqldb mysql -uuser -ppassword mysql-db -N -e "$1" 2>/dev/null </dev/null; }
+```
+
+#### 1. No lost level-ups (any time)
+
+```bash
+L=$(curl -s -X POST localhost:8080/api/v1/users -H 'Content-Type: application/json' -d '{"username":"race_levels"}' | jq .id)
+seq 100 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/api/v1/users/$L/level-ups | sort | uniq -c
+db "SELECT level, coins FROM users WHERE id = $L"
+```
+
+| Check | Expect |
 | --- | --- |
-| No lost level-ups | Phase 05 loop |
-| The fee is taken once | Fire 10 parallel entries for one user: one **201**, coins −1,000 exactly once |
-| Never 2 users of one country in a group | Many parallel entries, then check each group's leaderboard |
-| A reward pays once | Phase 13 loop |
+| 100 level-ups, 20 at a time | `100 200` |
+| Level and coins | **101** and **7500**: 1 + 100 levels, 5,000 + 100 × 25 coins |
+
+#### 2. Entries: the fee once, and well-formed groups (00:00–20:00 UTC)
+
+100 users, each brought to level 20. The first fires 10 entries at once; then the other 99 enter at once.
+
+```bash
+for i in $(seq 100); do
+  curl -s -X POST localhost:8080/api/v1/users -H 'Content-Type: application/json' -d "{\"username\":\"race_$i\"}" | jq -r .id
+done > race.txt
+# 19 level-ups each, 10 users at a time
+xargs -P 10 -I{} sh -c 'for i in $(seq 19); do curl -s -o /dev/null -X POST localhost:8080/api/v1/users/{}/level-ups; done' < race.txt
+F=$(head -1 race.txt)
+# one user, 10 entries at once
+seq 10 | xargs -P 10 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/api/v1/users/$F/tournament-entries | sort | uniq -c
+db "SELECT coins FROM users WHERE id = $F"
+# the other 99, all at once
+tail -n +2 race.txt | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST localhost:8080/api/v1/users/{}/tournament-entries | sort | uniq -c
+IDS=$(paste -sd, race.txt)
+db "SELECT country, COUNT(*) FROM participations WHERE user_id IN ($IDS) GROUP BY country"
+db "SELECT COUNT(*), COUNT(DISTINCT group_id) FROM participations WHERE user_id IN ($IDS)"
+echo "-- same country twice in a group:"; db "SELECT group_id, country FROM participations GROUP BY group_id, country HAVING COUNT(*) > 1"
+echo "-- over 5, or started not exactly when full:"; db "SELECT id FROM tournament_groups WHERE member_count > 5 OR (member_count = 5) <> (started_at IS NOT NULL)"
+echo "-- member_count not matching rows:"; db "SELECT g.id FROM tournament_groups g WHERE g.member_count <> (SELECT COUNT(*) FROM participations p WHERE p.group_id = g.id)"
+echo "-- groups by lane:"; db "SELECT lane, COUNT(*), SUM(started_at IS NOT NULL) FROM tournament_groups WHERE tournament_id = (SELECT MAX(id) FROM tournaments) GROUP BY lane"
+```
+
+| Check | Expect |
+| --- | --- |
+| 10 entries by one user | `1 201` and `9 409` (`ALREADY_ENTERED`) |
+| That user's coins | **4475**: 5,000 + 19 × 25 − 1,000, the fee taken once |
+| The other 99 at once | `99 201`: no **500**, so no parallel join broke the one-country-per-group key |
+| Participations and groups | **100** participations. Groups: at least as many as the biggest country has users; a few more under load, as entries spread over matchmaking lanes |
+| The three integrity queries | Print nothing: no country twice in a group, no group over 5, a start time exactly when full, and every `member_count` matches its rows |
+| Groups by lane | Mostly lane 0; other lanes only where entries met at once |
+
+#### 3. A reward pays once (any time)
+
+Results are final only after 20:01 UTC, so this check seeds a finished group in **yesterday's** tournament straight into MySQL: five users, one per country, scored 5 (Turkey) down to 1 (Germany). On a stack that already has yesterday's tournament, the seed fails on `uk_tournaments_date`: start a fresh stack.
+
+```bash
+db "
+INSERT INTO users (username, level, coins, country) VALUES
+  ('claim_tr', 30, 5000, 'TURKEY'), ('claim_us', 30, 5000, 'UNITED_STATES'), ('claim_uk', 30, 5000, 'UNITED_KINGDOM'),
+  ('claim_fr', 30, 5000, 'FRANCE'), ('claim_de', 30, 5000, 'GERMANY');
+SET @day = TIMESTAMP(UTC_DATE() - INTERVAL 1 DAY);
+INSERT INTO tournaments (tournament_date, starts_at, ends_at) VALUES (DATE(@day), @day, @day + INTERVAL 20 HOUR);
+SET @t = LAST_INSERT_ID();
+INSERT INTO tournament_groups (tournament_id, member_count, started_at) VALUES (@t, 5, @day + INTERVAL 1 HOUR);
+SET @g = LAST_INSERT_ID();
+INSERT INTO participations (tournament_id, group_id, user_id, country, score, last_scored_at)
+  SELECT @t, @g, id, country, FIELD(country, 'GERMANY', 'FRANCE', 'UNITED_KINGDOM', 'UNITED_STATES', 'TURKEY'), @day + INTERVAL 2 HOUR
+  FROM users WHERE username LIKE 'claim%';"
+db "SELECT id FROM users WHERE username LIKE 'claim%' ORDER BY id" > claim.txt
+# 10 claims for each of the five members, all 50 at once
+awk '{ for (i = 0; i < 10; i++) print }' claim.txt \
+  | xargs -P 50 -I{} curl -s -X POST localhost:8080/api/v1/users/{}/reward-claims | jq -r '.code // "OK"' | sort | uniq -c
+db "SELECT u.username, p.score, u.coins, p.reward_claimed_at IS NOT NULL FROM users u JOIN participations p ON p.user_id = u.id WHERE u.username LIKE 'claim%' ORDER BY p.score DESC"
+```
+
+| Check | Expect |
+| --- | --- |
+| 50 claims, 10 per member | `5 OK` and `45 REWARD_ALREADY_CLAIMED`: one success per member |
+| `claim_tr`, 1st with 5 | **15000**: +10,000 once |
+| `claim_us`, 2nd with 4 | **10000**: +5,000 once |
+| `claim_uk`, `claim_fr`, `claim_de` | **5000**: 3rd to 5th claim with no coins |
+| `reward_claimed_at` set | **1** for all five |
+
+The load numbers come from `./mvnw verify -Pload`, not from `curl`: `xargs` starts a process per request, so it times `curl` more than the app.
 
 ## Phase 15 — Docs & Postman
 

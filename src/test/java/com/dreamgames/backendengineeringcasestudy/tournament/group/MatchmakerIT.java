@@ -15,19 +15,32 @@ import com.dreamgames.backendengineeringcasestudy.user.Country;
 import com.dreamgames.backendengineeringcasestudy.user.User;
 import com.dreamgames.backendengineeringcasestudy.user.UserRepository;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @Import({TestcontainersConfiguration.class, FixedClockConfiguration.class, DatabaseCleaner.class})
 class MatchmakerIT {
+
+    private static final long HOLD_SECONDS = 30;
+    private static final int LANES = 8;
 
     @Autowired
     private DatabaseCleaner databaseCleaner;
@@ -46,6 +59,9 @@ class MatchmakerIT {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     private long tournamentId;
     private int userSequence;
@@ -87,7 +103,7 @@ class MatchmakerIT {
     }
 
     @Test
-    void parallelJoinsTenPerCountryFillTenGroups() throws Exception {
+    void parallelJoinsTenPerCountryFillEveryLaneOldestFirst() throws Exception {
         List<User> users = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             for (Country country : Country.values()) {
@@ -97,12 +113,14 @@ class MatchmakerIT {
 
         joinInParallel(users);
 
-        assertThat(groupCount()).isEqualTo(10);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM participations", Integer.class))
+                .isEqualTo(50);
         assertGroupInvariants();
+        assertOldestFirstInEveryLane();
         assertThat(jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM tournament_groups WHERE member_count = 5 AND started_at IS NOT NULL",
+                        "SELECT COUNT(*) FROM tournament_groups WHERE (member_count = 5) <> (started_at IS NOT NULL)",
                         Integer.class))
-                .isEqualTo(10);
+                .isZero();
     }
 
     @Test
@@ -130,8 +148,63 @@ class MatchmakerIT {
 
         joinInParallel(users);
 
-        assertThat(groupCount()).isEqualTo(7);
+        assertThat(groupCount()).isGreaterThanOrEqualTo(7);
         assertGroupInvariants();
+        assertOldestFirstInEveryLane();
+    }
+
+    @Test
+    void aJoinSkipsALaneAnotherEntryHolds() throws Exception {
+        User french = newUser(Country.FRANCE);
+
+        try (LaneHolder held = holdLane(Country.FRANCE, 0)) {
+            long groupId = join(french);
+
+            assertThat(laneOf(groupId)).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void aGroupLeftInAHigherLaneFillsBeforeANewOneOpens() throws Exception {
+        long frenchGroup;
+        try (LaneHolder held = holdLane(Country.FRANCE, 0)) {
+            frenchGroup = join(newUser(Country.FRANCE));
+        }
+
+        long turkishGroup = join(newUser(Country.TURKEY));
+
+        assertThat(laneOf(frenchGroup)).isEqualTo(1);
+        assertThat(turkishGroup).isEqualTo(frenchGroup);
+        assertThat(groupCount()).isEqualTo(1);
+    }
+
+    @Test
+    void theDumpSeedsEightLanesForEveryCountryAndNewGroups() {
+        List<String> names = new ArrayList<>();
+        for (Country country : Country.values()) {
+            names.add(country.name());
+        }
+        names.add("NEW_GROUP");
+
+        for (String name : names) {
+            assertThat(jdbcTemplate.queryForList(
+                            "SELECT lane FROM matchmaking_locks WHERE name = ? ORDER BY lane", Integer.class, name))
+                    .as(name)
+                    .containsExactlyElementsOf(IntStream.range(0, LANES).boxed().toList());
+        }
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM matchmaking_locks", Integer.class))
+                .isEqualTo(names.size() * LANES);
+    }
+
+    @Test
+    void sequentialJoinsStayInTheFirstLane() {
+        for (Country country : Country.values()) {
+            join(newUser(country));
+        }
+        join(newUser(Country.TURKEY));
+
+        assertThat(jdbcTemplate.queryForList("SELECT DISTINCT lane FROM tournament_groups", Integer.class))
+                .containsExactly(0);
     }
 
     @Test
@@ -198,6 +271,66 @@ class MatchmakerIT {
             assertThat(((Number) group.get("countries")).longValue()).isEqualTo(members);
             assertThat(members).isBetween(1L, (long) TournamentGroup.SIZE);
         }
+    }
+
+    // in a lane, the groups holding a country are the oldest ones, unbroken
+    private void assertOldestFirstInEveryLane() {
+        List<Map<String, Object>> rows =
+                jdbcTemplate.queryForList("SELECT g.lane, g.id, p.country FROM tournament_groups g"
+                        + " LEFT JOIN participations p ON p.group_id = g.id ORDER BY g.lane, g.id");
+        Map<Integer, Map<Long, Set<String>>> lanes = new TreeMap<>();
+        for (Map<String, Object> row : rows) {
+            lanes.computeIfAbsent(((Number) row.get("lane")).intValue(), lane -> new TreeMap<>())
+                    .computeIfAbsent(((Number) row.get("id")).longValue(), id -> new HashSet<>())
+                    .add((String) row.get("country"));
+        }
+        for (Map<Long, Set<String>> groups : lanes.values()) {
+            for (Country country : Country.values()) {
+                boolean gapSeen = false;
+                for (Map.Entry<Long, Set<String>> group : groups.entrySet()) {
+                    boolean has = group.getValue().contains(country.name());
+                    assertThat(has && gapSeen)
+                            .as("%s in group %d after an older group without it", country, group.getKey())
+                            .isFalse();
+                    gapSeen |= !has;
+                }
+            }
+        }
+    }
+
+    private interface LaneHolder extends AutoCloseable {
+        @Override
+        void close() throws Exception;
+    }
+
+    // another transaction takes the lane's lock row and keeps it until closed
+    private LaneHolder holdLane(Country country, int lane) throws Exception {
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Future<?> holder = executor.submit(() -> transactionTemplate.executeWithoutResult(status -> {
+            jdbcTemplate.queryForObject(
+                    "SELECT lane FROM matchmaking_locks WHERE name = ? AND lane = ? FOR UPDATE",
+                    Integer.class,
+                    country.name(),
+                    lane);
+            locked.countDown();
+            try {
+                release.await(HOLD_SECONDS, TimeUnit.SECONDS);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        assertThat(locked.await(HOLD_SECONDS, TimeUnit.SECONDS)).isTrue();
+        return () -> {
+            release.countDown();
+            holder.get(HOLD_SECONDS, TimeUnit.SECONDS);
+            executor.shutdownNow();
+        };
+    }
+
+    private int laneOf(long groupId) {
+        return jdbcTemplate.queryForObject("SELECT lane FROM tournament_groups WHERE id = ?", Integer.class, groupId);
     }
 
     private Map<String, Object> group(long groupId) {

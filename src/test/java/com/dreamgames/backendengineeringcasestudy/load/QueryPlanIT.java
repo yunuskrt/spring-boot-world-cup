@@ -4,12 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.dreamgames.backendengineeringcasestudy.DatabaseCleaner;
 import com.dreamgames.backendengineeringcasestudy.TestcontainersConfiguration;
+import com.dreamgames.backendengineeringcasestudy.support.BatchInsert;
 import com.dreamgames.backendengineeringcasestudy.user.Country;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.IntFunction;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -30,7 +29,6 @@ class QueryPlanIT {
     private static final int OPEN_GROUP_MEMBERS = 4;
     private static final int GROUP_SIZE = 5;
     private static final int SHARDS = 16;
-    private static final int BATCH = 2_000;
     private static final long DAY_ONE = 1;
     private static final long DAY_TWO = 2;
     // day one: users 1..10,000; day two: the next 9,800, the rest never entered
@@ -63,26 +61,35 @@ class QueryPlanIT {
         jdbcTemplate.update("INSERT INTO tournaments (id, tournament_date, starts_at, ends_at) VALUES"
                 + " (1, '2026-12-11', '2026-12-11 00:00:00', '2026-12-11 20:00:00'),"
                 + " (2, '2026-12-12', '2026-12-12 00:00:00', '2026-12-12 20:00:00')");
-        insert("users (id, username, level, coins, country)", USERS, i -> {
+        BatchInsert.insert(jdbcTemplate, "users (id, username, level, coins, country)", USERS, i -> {
             int id = i + 1;
             return "(" + id + ", 'plan_" + id + "', 20, 5000, '" + countryOf(id) + "')";
         });
-        insert("tournament_groups (id, tournament_id, member_count, started_at)", 2 * GROUPS_PER_DAY, i -> {
-            int id = i + 1;
-            boolean open = id > GROUPS_PER_DAY + FULL_GROUPS_DAY_TWO;
-            String startedAt = open ? "NULL" : "'2026-12-1" + (id <= GROUPS_PER_DAY ? 1 : 2) + " 09:00:00'";
-            int members = open ? OPEN_GROUP_MEMBERS : GROUP_SIZE;
-            return "(" + id + ", " + (id <= GROUPS_PER_DAY ? 1 : 2) + ", " + members + ", " + startedAt + ")";
-        });
-        insert(
+        BatchInsert.insert(
+                jdbcTemplate,
+                "tournament_groups (id, tournament_id, member_count, started_at)",
+                2 * GROUPS_PER_DAY,
+                i -> {
+                    int id = i + 1;
+                    boolean open = id > GROUPS_PER_DAY + FULL_GROUPS_DAY_TWO;
+                    String startedAt = open ? "NULL" : "'2026-12-1" + (id <= GROUPS_PER_DAY ? 1 : 2) + " 09:00:00'";
+                    int members = open ? OPEN_GROUP_MEMBERS : GROUP_SIZE;
+                    return "(" + id + ", " + (id <= GROUPS_PER_DAY ? 1 : 2) + ", " + members + ", " + startedAt + ")";
+                });
+        BatchInsert.insert(
+                jdbcTemplate,
                 "participations (id, tournament_id, group_id, user_id, country, score, last_scored_at)",
                 DAY_ONE_USERS + DAY_TWO_FULL_USERS + DAY_TWO_OPEN_USERS,
                 i -> participation(i + 1));
-        insert("country_scores (tournament_id, country, shard, score)", 2 * Country.values().length * SHARDS, i -> {
-            int tournament = i / (Country.values().length * SHARDS) + 1;
-            Country country = Country.values()[i / SHARDS % Country.values().length];
-            return "(" + tournament + ", '" + country + "', " + i % SHARDS + ", " + (i % 9 + 1) + ")";
-        });
+        BatchInsert.insert(
+                jdbcTemplate,
+                "country_scores (tournament_id, country, shard, score)",
+                2 * Country.values().length * SHARDS,
+                i -> {
+                    int tournament = i / (Country.values().length * SHARDS) + 1;
+                    Country country = Country.values()[i / SHARDS % Country.values().length];
+                    return "(" + tournament + ", '" + country + "', " + i % SHARDS + ", " + (i % 9 + 1) + ")";
+                });
         jdbcTemplate.execute("ANALYZE TABLE users, tournaments, tournament_groups, participations, country_scores");
     }
 
@@ -218,10 +225,26 @@ class QueryPlanIT {
     }
 
     @Test
-    void openGroupWalksTheOpenGroupsIndex() {
+    void openGroupWalksTheLanesIndex() {
         // mirrors TournamentGroupRepository.findOpenGroupWithout
         List<Map<String, Object>> plan = explain(
                 "SELECT g.id FROM tournament_groups g"
+                        + " WHERE g.tournament_id = ? AND g.lane = ? AND g.started_at IS NULL"
+                        + " AND NOT EXISTS (SELECT 1 FROM participations p"
+                        + " WHERE p.group_id = g.id AND p.country = ?)"
+                        + " ORDER BY g.id LIMIT 1",
+                DAY_TWO,
+                0,
+                Country.GERMANY.name());
+        assertAccess(plan, "tournament_groups", "idx_tournament_groups_lane");
+        assertAccess(plan, "participations", "uk_participations_group_country");
+    }
+
+    @Test
+    void openLaneHintWalksTheOpenGroupsIndex() {
+        // mirrors TournamentGroupRepository.findOpenLaneWithout
+        List<Map<String, Object>> plan = explain(
+                "SELECT g.lane FROM tournament_groups g"
                         + " WHERE g.tournament_id = ? AND g.started_at IS NULL"
                         + " AND NOT EXISTS (SELECT 1 FROM participations p"
                         + " WHERE p.group_id = g.id AND p.country = ?)"
@@ -321,15 +344,5 @@ class QueryPlanIT {
             return Country.values()[(userId - openStart - 1) % OPEN_GROUP_MEMBERS];
         }
         return Country.values()[(userId - 1) % GROUP_SIZE];
-    }
-
-    private void insert(String into, int rows, IntFunction<String> row) {
-        for (int start = 0; start < rows; start += BATCH) {
-            List<String> values = new ArrayList<>();
-            for (int i = start; i < Math.min(rows, start + BATCH); i++) {
-                values.add(row.apply(i));
-            }
-            jdbcTemplate.update("INSERT INTO " + into + " VALUES " + String.join(", ", values));
-        }
     }
 }
