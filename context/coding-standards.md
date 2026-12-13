@@ -3,7 +3,7 @@
 ## Stack
 
 - Java 17, matching the starter's Dockerfile images. Spring Boot 4.2.0. Maven wrapper (`./mvnw`).
-- Database: MySQL 8.0.28 (the starter's `mysql:8.0.28-oracle` image). Other data sources: none yet. Adding one, e.g. Redis, is Open Question 9 in `project-overview.md`.
+- Database: MySQL 8.0.28 (the starter's `mysql:8.0.28-oracle` image). It is the only data source: Open Question 9 in `project-overview.md` decided against Redis.
 - Runs with Docker Compose: `app` (built from `Dockerfile`) and `mysqldb` (initialized from `mysql-db-dump.sql`).
 
 ## Layout

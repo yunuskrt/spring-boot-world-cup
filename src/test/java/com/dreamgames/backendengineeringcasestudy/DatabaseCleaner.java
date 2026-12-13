@@ -6,7 +6,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @TestComponent
 public class DatabaseCleaner {
 
-    private static final String[] TABLES_CHILD_FIRST = {"participations", "tournament_groups", "tournaments", "users"};
+    private static final String[] TABLES_CHILD_FIRST = {
+        "country_scores", "participations", "tournament_groups", "tournaments", "users"
+    };
 
     private final JdbcTemplate jdbcTemplate;
 

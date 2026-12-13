@@ -131,7 +131,7 @@ The brief targets **tens of millions of daily players** and grades "consideratio
 - **Maven**, with the wrapper (`./mvnw`).
 - **MySQL 8.0.28** (`mysql:8.0.28-oracle`, from the starter's `docker-compose.yml`): the main persistent storage.
 - **Docker Compose**: the starter's `app` and `mysqldb` services.
-- **Extra data source**: none so far. The brief welcomes one "if it helps to have better performance" (see Open Question 9).
+- **Extra data source**: none. MySQL alone serves the leaderboards (see Open Question 9).
 - **Tests**: JUnit 5, AssertJ, Mockito. Integration tests use Testcontainers.
 
 ## 🚫 Hard Constraints
@@ -207,7 +207,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 9. **Where real-time leaderboards are read from.** The brief welcomes an extra data source "if it helps to have better performance".
    - **Recommended:** MySQL is the record. Redis sorted sets serve group and country leaderboards in real time, with a container and init script added to Docker Compose. If Redis is lost, the leaderboards are rebuilt from MySQL. Before committing to it, compare with a MySQL-only design (indexed queries on a group's five rows, plus a per-country score counter), e.g. via `/research`.
    - **Group leaderboard decided (Phase 09):** MySQL only: an indexed query on the group's five rows, with no cache.
-   - **Status:** Open (Phase 10 decides the country leaderboard)
+   - **Decided (Phase 10):** no extra data source. Country totals are MySQL counters (`country_scores`), 16 rows per country and tournament, updated in the level-up's transaction and summed on read.
+   - **Status:** Decided
 
 10. **Matchmaking order.** The brief says groups form "when five users from different countries are matched" but not how.
     - **Recommended:** A user joins the oldest group of the current tournament that has no one from their country yet. If there is none, a new group is opened. The group begins when its fifth member joins.
@@ -227,6 +228,7 @@ Each question lists what the brief leaves undecided and a recommended answer. No
       - Matchmaking (Phase 07a): a per-country lock row, then the oldest open group without that country; unique (group, country) and (tournament, user) keys as the safety net.
       - Entry fee (Phase 07b): user row lock, then `coins = coins - 1000 WHERE coins >= 1000`.
       - Scoring (Phase 08): one atomic `UPDATE … JOIN` that adds the point only when the group has started, in the level-up's transaction (read committed).
+      - Country totals (Phase 10): one atomic upsert (`score = score + 1`) on one of 16 counter rows per country, in the level-up's transaction, as its last lock.
     - **Status:** Open (claims are decided in Phase 13)
 
 12. **Entering the same tournament twice.**
@@ -246,7 +248,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 15. **The country leaderboard's scope and empty countries.** It is "for a tournament", but the brief doesn't say if it covers all groups or only started ones.
     - **Recommended:** Sum the scores of users in every started group of that tournament. Always list all five countries, with 0 for a country with no score.
-    - **Status:** Open
+    - **Decided (Phase 10):** as recommended. Countries with equal totals follow the `Country` enum's order.
+    - **Status:** Decided
 
 16. **User ID format.** The brief only says "unique user ID".
     - **Recommended:** A database-generated `BIGINT` auto-increment id, exposed as a number.

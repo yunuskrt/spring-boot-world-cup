@@ -4,7 +4,7 @@ A Spring Boot REST API for a mobile game: user progress, and a daily country-aga
 
 ## Architecture
 
-A single Spring Boot service. MySQL is the record; any extra data source (none yet, see Open Question 9 in `project-overview.md`) holds only what can be rebuilt.
+A single Spring Boot service. MySQL is the record and the only data source (Open Question 9 in `project-overview.md`). One added later would hold only what can be rebuilt.
 
 ## Context Files
 

@@ -4,16 +4,27 @@ What to check by hand after each phase: which endpoint, what to send, and what t
 
 The endpoints and error codes come from `context/api-contract.md`. If the contract changes, this file changes with it. The automated tests stay the real proof; these checks show the running app behaves the same way.
 
-Some expectations rest on Open Questions in `project-overview.md` that are still open (unfilled groups, claiming before re-entry, which groups the country leaderboard counts). They hold only if those questions are decided as recommended. Update this file when a phase spec decides otherwise.
+Some expectations rest on Open Questions in `project-overview.md` that are still open (unfilled groups, claiming before re-entry). They hold only if those questions are decided as recommended. Update this file when a phase spec decides otherwise.
 
 ## Setup
 
-Run these the same way in every phase:
+In zsh (the macOS default), run this once per terminal. Without it, the `#` comments in the blocks below break when pasted. Bash doesn't need it.
 
 ```bash
-docker compose up --build -d      # app on :8080, starts once mysqldb is healthy
+setopt interactivecomments
+```
+
+Start the stack. The app listens on :8080 and starts once `mysqldb` is healthy:
+
+```bash
+docker compose up --build -d
 curl -s localhost:8080/status     # → Server is up!
-docker compose down               # stop the stack
+```
+
+Stop it:
+
+```bash
+docker compose down
 ```
 
 - Compose keeps no MySQL data between runs, so every `docker compose up` starts with an empty database.
@@ -120,7 +131,7 @@ curl -s -X POST localhost:8080/api/v1/users/1/level-ups
 
 ## Phase 07 — Enter Tournament & Matchmaking
 
-Run this on a fresh stack (`docker compose down`, then `docker compose up --build -d`) and before 20:00 UTC (23:00 Turkey time). The commands work in bash and zsh, and need `jq`. Run the blocks in order, in one terminal: later blocks use the variables and helpers from earlier ones.
+Run this on a fresh stack (`docker compose down`, then `docker compose up --build -d`) and before 20:00 UTC (23:00 Turkey time). The commands work in bash and zsh (after the `setopt` line in [Setup](#setup)), and need `jq`. Run the blocks in order, in one terminal: later blocks use the variables and helpers from earlier ones.
 
 ### 1. Create users and pick who plays
 
@@ -303,18 +314,40 @@ for id in 999999 0 -1 abc; do curl -s -w '  HTTP %{http_code}\n' localhost:8080/
 
 ## Phase 10 — Country Leaderboard
 
+Run the Phase 07, 08 and 09 sections first, once each, in the same terminal. They leave one started group, with `$A` and `$O1` on 4 points, `$O2` on 3 and the other two members on 0. `$SP` is the country of `$A`, `$S1` and `$S2`.
+
 ```bash
-curl -s localhost:8080/api/v1/tournaments/1/country-leaderboard
+countries() { curl -s localhost:8080/api/v1/tournaments/$1/country-leaderboard | jq -r '.entries[] | "\(.country) \(.score)"'; }
+T=$(curl -s localhost:8080/api/v1/groups/$G/leaderboard | jq .tournamentId)
+echo "tournament=$T, \$A and \$S1 play for $SP"
+```
+
+### 1. Totals
+
+```bash
+curl -s localhost:8080/api/v1/tournaments/$T/country-leaderboard | jq
+up $A 2;  countries $T; echo      # a started group
+up $S1 2; countries $T; echo      # same country, but a waiting group
+board $G                          # the only started group
+```
+
+| Step | Expect |
+| --- | --- |
+| First read | **200**, 5 entries with scores **4, 4, 3, 0, 0**. Equal scores follow the order Turkey, United States, United Kingdom, France, Germany. |
+| `$A` scores 2 more | `$SP` first with **6**, then **4, 3, 0, 0** |
+| `$S1` levels up twice | No change: their group is still waiting |
+| `board $G` | The same country and score pairs: with one started group, each total is that member's score |
+
+### 2. Errors
+
+```bash
+for id in 999999 0 -1 abc; do curl -s -w '  HTTP %{http_code}\n' localhost:8080/api/v1/tournaments/$id/country-leaderboard; done
 ```
 
 | Input | Expect |
 | --- | --- |
-| A tournament with started groups | **200**, **always 5 entries**. Each country's score is the sum of its users' scores, sorted highest first. |
-| A country nobody scored for | Listed with score 0 |
 | `999999` | **404** `TOURNAMENT_NOT_FOUND` |
-| `0` or `abc` | **400** `VALIDATION_FAILED` |
-
-Check that the sum matches: add up each country's scores from the group leaderboards.
+| `0`, `-1` or `abc` | **400** `VALIDATION_FAILED`, `fieldErrors[0].field = "tournamentId"` |
 
 ## Phase 11 — Group Rank
 

@@ -8,6 +8,7 @@ public enum ErrorCode {
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "This method is not supported for this path."),
     UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Content type must be application/json."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "No user exists with this id."),
+    TOURNAMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "No tournament exists with this id."),
     GROUP_NOT_FOUND(HttpStatus.NOT_FOUND, "No tournament group exists with this id."),
     USERNAME_TAKEN(HttpStatus.CONFLICT, "This username is already taken."),
     TOURNAMENT_NOT_ACTIVE(HttpStatus.CONFLICT, "No tournament is running. Entry is open from 00:00 to 20:00 UTC."),

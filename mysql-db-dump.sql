@@ -51,6 +51,17 @@ CREATE TABLE IF NOT EXISTS participations (
     CONSTRAINT chk_participations_country CHECK (country IN ('TURKEY', 'UNITED_STATES', 'UNITED_KINGDOM', 'FRANCE', 'GERMANY'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
+CREATE TABLE IF NOT EXISTS country_scores (
+    tournament_id BIGINT      NOT NULL,
+    country       VARCHAR(20) NOT NULL,
+    shard         INT         NOT NULL,
+    score         BIGINT      NOT NULL,
+    PRIMARY KEY (tournament_id, country, shard),
+    CONSTRAINT fk_country_scores_tournament FOREIGN KEY (tournament_id) REFERENCES tournaments (id),
+    CONSTRAINT chk_country_scores_score CHECK (score >= 0),
+    CONSTRAINT chk_country_scores_country CHECK (country IN ('TURKEY', 'UNITED_STATES', 'UNITED_KINGDOM', 'FRANCE', 'GERMANY'))
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
 CREATE TABLE IF NOT EXISTS matchmaking_locks (
     name VARCHAR(20) NOT NULL,
     PRIMARY KEY (name)

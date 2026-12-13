@@ -1,9 +1,12 @@
 package com.dreamgames.backendengineeringcasestudy.tournament.group;
 
+import com.dreamgames.backendengineeringcasestudy.leaderboard.CountryScore;
+import com.dreamgames.backendengineeringcasestudy.leaderboard.CountryScoreRepository;
 import com.dreamgames.backendengineeringcasestudy.tournament.TournamentSchedule;
 import com.dreamgames.backendengineeringcasestudy.tournament.entry.EntryEligibility;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,10 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class TournamentScorer {
 
     private final ParticipationRepository participationRepository;
+    private final CountryScoreRepository countryScoreRepository;
     private final Clock clock;
 
-    public TournamentScorer(ParticipationRepository participationRepository, Clock clock) {
+    public TournamentScorer(
+            ParticipationRepository participationRepository,
+            CountryScoreRepository countryScoreRepository,
+            Clock clock) {
         this.participationRepository = participationRepository;
+        this.countryScoreRepository = countryScoreRepository;
         this.clock = clock;
     }
 
@@ -30,7 +38,17 @@ public class TournamentScorer {
         if (!TournamentSchedule.isOpen(now)) {
             return;
         }
+        LocalDate today = TournamentSchedule.dateOf(now);
         // 0 rows is normal: not entered today, or the group is still waiting
-        participationRepository.addPoint(userId, TournamentSchedule.dateOf(now), now);
+        if (participationRepository.addPoint(userId, today, now) == 1) {
+            addCountryPoint(userId, today);
+        }
+    }
+
+    // keep this last: players of a country may wait for this row's lock
+    private void addCountryPoint(long userId, LocalDate today) {
+        if (countryScoreRepository.addPoint(userId, today, CountryScore.shardOf(userId)) == 0) {
+            throw new IllegalStateException("Scored participation missing for the country total");
+        }
     }
 }

@@ -13,7 +13,7 @@ Flows and rules come from `project-overview.md`. **⚠️ OQ n** marks a choice 
 - The user acting is named by `{userId}` in the path. There is no authentication **⚠️ OQ 17**.
 - The server is authoritative. No request carries a level, coins, score, rank, reward, country or time. Endpoints with no request body take none.
 - `Country` is a JSON string, one of: `TURKEY`, `UNITED_STATES`, `UNITED_KINGDOM`, `FRANCE`, `GERMANY`.
-- Leaderboards are sorted by score, highest first. Equal scores are ordered by who reached the score first (earlier `last_scored_at`), then by join order. Ranks start at 1 and follow the same order.
+- Leaderboards are sorted by score, highest first. In a group, equal scores are ordered by who reached the score first (earlier `last_scored_at`), then by join order. Ranks start at 1 and follow the same order. Countries with equal totals follow the order of `Country` above.
 - "Real-time" means every read reflects all level-ups committed before it. There is no push.
 
 ## Error shape
@@ -137,8 +137,8 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
 ### 7. Get country leaderboard — `GET /api/v1/tournaments/{tournamentId}/country-leaderboard`
 
 - Per-tournament country totals, real-time (C1–C5).
-- It sums the scores of the users in every started group of that tournament **⚠️ OQ 15**.
-- It always lists all five countries, with 0 for a country with no score **⚠️ OQ 15**.
+- It sums the scores of the users in every started group of that tournament.
+- It always lists all five countries, with 0 for a country with no score.
 - The tournament is named by id.
 - A day nobody entered may have no tournament row, which gives `TOURNAMENT_NOT_FOUND`.
 
@@ -203,7 +203,7 @@ Returned by endpoints 3 and 6.
 | Field | Type | Notes |
 | --- | --- | --- |
 | `tournamentId` | `long` | |
-| `entries` | `List<CountryLeaderboardEntry>` | Always 5 entries, sorted highest first **⚠️ OQ 15** |
+| `entries` | `List<CountryLeaderboardEntry>` | Always 5 entries, sorted as in Conventions |
 
 ### `CountryLeaderboardEntry`
 
