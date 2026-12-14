@@ -2,7 +2,7 @@
 
 The controllers must match this file. When implementation changes an endpoint, update this file in the same turn (`ai-interaction.md` § Specs Track Reality).
 
-Flows and rules come from `project-overview.md`. **⚠️ OQ n** marks a choice that rests on that file's Open Question *n*. It holds only if the Open Question is decided as recommended; if it is decided otherwise, this file changes with it.
+Flows and rules come from `project-overview.md`. Every Open Question this file rests on is decided.
 
 ## Conventions
 
@@ -10,7 +10,7 @@ Flows and rules come from `project-overview.md`. **⚠️ OQ n** marks a choice 
 - Content type: `application/json`. `/status` returns `text/plain`.
 - Times: ISO-8601 UTC strings (`2026-12-12T20:00:00Z`).
 - Ids are server-generated positive integers, JSON numbers (Java `long`). Path ids are validated with `@Positive`.
-- The user acting is named by `{userId}` in the path. There is no authentication **⚠️ OQ 17**.
+- The user acting is named by `{userId}` in the path. There is no authentication (Open Question 17).
 - The server is authoritative. No request carries a level, coins, score, rank, reward, country or time. Endpoints with no request body take none.
 - `Country` is a JSON string, one of: `TURKEY`, `UNITED_STATES`, `UNITED_KINGDOM`, `FRANCE`, `GERMANY`.
 - Leaderboards are sorted by score, highest first. In a group, equal scores are ordered by who reached the score first (earlier `last_scored_at`), then by join order. Ranks start at 1 and follow the same order. Countries with equal totals follow the order of `Country` above.
@@ -110,7 +110,7 @@ Every endpoint can also return `NOT_FOUND`, `METHOD_NOT_ALLOWED` and `INTERNAL_E
   - the response is `201` with that group's leaderboard. A group still waiting for players has `startedAt: null`, and every member has score 0.
 - A failed entry takes no coins.
 - A group whose fifth member joins at or after 20:00 UTC never starts. It has no ranks and no rewards.
-- The path is user-scoped because the user is the actor **⚠️ OQ 17**. The alternative is `POST /api/v1/tournaments/current/entries` with `userId` in the body.
+- The path is user-scoped because the user is the actor (Open Question 17). The alternative is `POST /api/v1/tournaments/current/entries` with `userId` in the body.
 
 ### 4. Claim reward — `POST /api/v1/users/{userId}/reward-claims`
 

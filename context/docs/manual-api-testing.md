@@ -4,7 +4,7 @@ What to check by hand after each phase: which endpoint, what to send, and what t
 
 The endpoints and error codes come from `context/api-contract.md`. If the contract changes, this file changes with it. The automated tests stay the real proof; these checks show the running app behaves the same way.
 
-Some expectations rest on Open Questions in `project-overview.md` that are still open (unfilled groups, claiming before re-entry). They hold only if those questions are decided as recommended. Update this file when a phase spec decides otherwise.
+Some expectations rest on decisions recorded under Open Questions in `project-overview.md` (unfilled groups, claiming before re-entry). If a decision changes, this file changes with it.
 
 ## Setup
 
@@ -548,7 +548,33 @@ The load numbers come from `./mvnw verify -Pload`, not from `curl`: `xargs` star
 
 ## Phase 15 — Docs & Postman
 
-Run the whole Postman collection on a fresh stack (`docker compose down`, then `docker compose up --build -d`). Every request should return the status and body described above.
+The collection in `postman/` checks every response itself. Run it with [Newman](https://github.com/postmanlabs/newman) (`npx` fetches it), or import both files into the Postman app and run the folders there.
+
+Start a fresh stack: the Day folder expects no open groups in today's tournament.
+
+```bash
+docker compose down && docker compose up --build -d
+```
+
+Between 00:00 and 20:00 UTC (03:00–23:00 Turkey time):
+
+```bash
+npx newman run postman/world-cup.postman_collection.json -e postman/world-cup.postman_environment.json \
+  --folder Day --export-environment postman/day.run.json
+```
+
+After 20:01 UTC (23:01 Turkey time) the same UTC day, on the same stack:
+
+```bash
+npx newman run postman/world-cup.postman_collection.json -e postman/day.run.json --folder "After 20:01 UTC"
+```
+
+| Run | Pass when |
+| --- | --- |
+| Day | Every assertion passes: users, level-ups, entries filling one group of five, a waiting group, scores, both leaderboards, ranks 1–5, and every error code these endpoints return before 20:00 |
+| After 20:01 UTC | Every assertion passes: +10,000 for 1st, +5,000 for 2nd, no coins for 3rd, `REWARD_ALREADY_CLAIMED`, the 1,000 refund once, then `NO_REWARD_TO_CLAIM`, final ranks |
+
+`postman/day.run.json` holds the ids the second run needs; git ignores it. Each folder refuses to run outside its time window.
 
 ## Time
 

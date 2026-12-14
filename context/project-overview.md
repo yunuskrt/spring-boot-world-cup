@@ -157,7 +157,7 @@ Shared as a **private GitHub repository** with the address given in the brief.
 
 1. **`mysql-db-dump.sql`** with every MySQL table creation query.
 2. **Docker images and init scripts for any extra data source**: its container in `docker-compose.yml` and its initial scripts or queries in the repo.
-3. **`readme.md`**, briefly explaining how the implementation is organized and the design choices made to solve problems.
+3. **`README.md`** (the brief's `readme.md`), briefly explaining how the implementation is organized and the design choices made to solve problems.
 4. **A Postman collection** covering every API endpoint, in the repo.
 5. **Unit tests.**
 
@@ -169,7 +169,7 @@ The brief says graders will look at:
 
 ## ❓ Open Questions
 
-Each question lists what the brief leaves undecided and a recommended answer. None is decided yet: each is settled in a phase spec or by the developer.
+Each question lists what the brief leaves undecided, a recommended answer, and the decision taken in a phase spec. All are decided.
 
 1. **Username.** The group leaderboard shows a username (G2), but CreateUserRequest returns only id, level, coins and country, and the brief never says where a username comes from.
    - **Recommended:** CreateUserRequest takes a required, unique `username` from the client, validated for length and characters. The response also returns it.
@@ -271,7 +271,8 @@ Each question lists what the brief leaves undecided and a recommended answer. No
 
 17. **Authentication.** The brief asks for a "fast and secure" API, but there are no logins or tokens.
     - **Recommended:** No authentication. The user id is in the request path, and the README states this as an assumption. "Secure" here means strict input validation, the server being authoritative, and no internal details in error responses.
-    - **Status:** Open
+    - **Decided (Phase 15):** as recommended. Token authentication stays in `todo.md` § Deferred.
+    - **Status:** Decided
 
 18. **Duplicate UpdateLevel requests.** A client retry after a network timeout would count twice.
     - **Recommended:** Every UpdateLevel call is one level completed. No idempotency key, documented in the README as an assumption.

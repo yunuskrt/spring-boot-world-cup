@@ -38,3 +38,4 @@ Not Started
 - Phase 13b — Claim Before Re-entry: every started-group place claims first
 - Phase 14a — Mixed-Load Invariants: a day under load, EXPLAIN on hot paths
 - Phase 14b — Load Measurement: opt-in -Pload, 8 matchmaking lanes, pool 30
+- Phase 15 — Docs & Postman: README, Newman collection, fresh-clone check

@@ -1,0 +1,2192 @@
+{
+  "info": {
+    "name": "World Cup Backend",
+    "description": "Every endpoint of context/api-contract.md, with tests. Run 'Day' between 00:00 and 20:00 UTC on a fresh stack, then 'After 20:01 UTC' the same day with the environment that run left behind.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Day",
+      "description": "Run between 00:00 and 20:00 UTC, on a fresh stack (docker compose down, then up).",
+      "item": [
+        {
+          "name": "Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "status"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// a fresh suffix per run, so usernames never collide with an earlier run",
+                  "pm.environment.set('run', Date.now().toString(36));",
+                  "['playerSeq', 'players', 'spare', 'spareCountry', 'otherIndex', 'rankIndex'].forEach((key) => pm.environment.unset(key));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 Server is up!', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.text()).to.eql('Server is up!');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"n_{{run}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function expectProgress(body) {",
+                  "    pm.expect(body).to.have.all.keys('id', 'username', 'level', 'coins', 'country');",
+                  "}",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test('201 with a new user at level 1 and 5,000 coins', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    expectProgress(body);",
+                  "    pm.expect(body.id).to.be.a('number').and.above(0);",
+                  "    pm.expect(body.username).to.eql('n_' + pm.environment.get('run'));",
+                  "    pm.expect(body.level).to.eql(1);",
+                  "    pm.expect(body.coins).to.eql(5000);",
+                  "    pm.expect(['TURKEY', 'UNITED_STATES', 'UNITED_KINGDOM', 'FRANCE', 'GERMANY']).to.include(body.country);",
+                  "});",
+                  "pm.environment.set('newcomer', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create user: username taken",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"n_{{run}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('409 USERNAME_TAKEN', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(body.code).to.eql('USERNAME_TAKEN');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create user: taken in another letter case",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"N_{{run}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('409 USERNAME_TAKEN', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(body.code).to.eql('USERNAME_TAKEN');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create user: too short",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"ab\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('400 VALIDATION_FAILED', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors[0].field).to.eql('username');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create user: invalid characters",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"bad name!\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('400 VALIDATION_FAILED', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors[0].field).to.eql('username');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create user: malformed JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{bad json"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('400 VALIDATION_FAILED', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create user: wrong content type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "username=x"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('415 UNSUPPORTED_MEDIA_TYPE', () => {",
+                  "    pm.response.to.have.status(415);",
+                  "    pm.expect(body.code).to.eql('UNSUPPORTED_MEDIA_TYPE');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create user: extra fields are ignored",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"x_{{run}}\", \"coins\": 99999, \"level\": 50, \"country\": \"TURKEY\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('201 with the server-set level and coins', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(body.level).to.eql(1);",
+                  "    pm.expect(body.coins).to.eql(5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create players until all five countries",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"p{{playerSeq}}_{{run}}\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('playerSeq', Number(pm.environment.get('playerSeq') || 0) + 1);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "const countries = ['TURKEY', 'UNITED_STATES', 'UNITED_KINGDOM', 'FRANCE', 'GERMANY'];",
+                  "const players = JSON.parse(pm.environment.get('players') || '{}');",
+                  "if (!players[body.country]) {",
+                  "    players[body.country] = body.id;",
+                  "} else if (!pm.environment.get('spare')) {",
+                  "    // a second user of one country: they end up in a group of their own",
+                  "    pm.environment.set('spare', body.id);",
+                  "    pm.environment.set('spareCountry', body.country);",
+                  "}",
+                  "pm.environment.set('players', JSON.stringify(players));",
+                  "const done = countries.every((c) => players[c]) && pm.environment.get('spare');",
+                  "if (done) {",
+                  "    const first = players[pm.environment.get('spareCountry')];",
+                  "    const others = countries.filter((c) => c !== pm.environment.get('spareCountry')).map((c) => players[c]);",
+                  "    pm.environment.set('firstEntrant', first);",
+                  "    pm.environment.set('others', JSON.stringify(others));",
+                  "    pm.test('one player per country and a spare', () => pm.expect(others).to.have.lengthOf(4));",
+                  "} else if (Number(pm.environment.get('playerSeq')) < 60) {",
+                  "    pm.execution.setNextRequest('Create players until all five countries');",
+                  "} else {",
+                  "    pm.test('60 users cover all five countries', () => pm.expect.fail('countries are missing'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Level up",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{newcomer}}/level-ups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{newcomer}}",
+                "level-ups"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function expectProgress(body) {",
+                  "    pm.expect(body).to.have.all.keys('id', 'username', 'level', 'coins', 'country');",
+                  "}",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test('200 with level +1 and coins +25', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    expectProgress(body);",
+                  "    pm.expect(body.id).to.eql(Number(pm.environment.get('newcomer')));",
+                  "    pm.expect(body.level).to.eql(2);",
+                  "    pm.expect(body.coins).to.eql(5025);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Level up: unknown user",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/999999999/level-ups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "999999999",
+                "level-ups"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 USER_NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('USER_NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Level up: invalid id",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/0/level-ups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "0",
+                "level-ups"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('400 VALIDATION_FAILED', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors[0].field).to.eql('userId');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Level up: wrong method",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{newcomer}}/level-ups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{newcomer}}",
+                "level-ups"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('405 METHOD_NOT_ALLOWED', () => {",
+                  "    pm.response.to.have.status(405);",
+                  "    pm.expect(body.code).to.eql('METHOD_NOT_ALLOWED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bring players to level 20",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstEntrant}}/level-ups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstEntrant}}",
+                "level-ups"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "pm.environment.unset('setupError');",
+                  "function levelUps(queue, done) {",
+                  "    if (queue.length === 0) {",
+                  "        done();",
+                  "        return;",
+                  "    }",
+                  "    const id = queue.shift();",
+                  "    pm.sendRequest({ url: base + '/api/v1/users/' + id + '/level-ups', method: 'POST' }, (err, res) => {",
+                  "        if (err || res.code !== 200) {",
+                  "            pm.environment.set('setupError', 'level-up of user ' + id + ' failed');",
+                  "            done();",
+                  "            return;",
+                  "        }",
+                  "        levelUps(queue, done);",
+                  "    });",
+                  "}",
+                  "function repeat(id, times) {",
+                  "    return Array(times).fill(id);",
+                  "}",
+                  "",
+                  "// 19 level-ups each; this request is the first entrant's 19th",
+                  "const others = JSON.parse(pm.environment.get('others'));",
+                  "let queue = repeat(pm.environment.get('firstEntrant'), 18).concat(repeat(pm.environment.get('spare'), 19));",
+                  "others.forEach((id) => (queue = queue.concat(repeat(id, 19))));",
+                  "levelUps(queue, () => {});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('setup level-ups succeeded', () => {",
+                  "    pm.expect(pm.environment.get('setupError')).to.be.undefined;",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test('200: the first entrant reaches level 20 with 5,475 coins', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.level).to.eql(20);",
+                  "    pm.expect(body.coins).to.eql(5000 + 19 * 25);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enter: level too low",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{newcomer}}/tournament-entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{newcomer}}",
+                "tournament-entries"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('422 LEVEL_TOO_LOW', () => {",
+                  "    pm.response.to.have.status(422);",
+                  "    pm.expect(body.code).to.eql('LEVEL_TOO_LOW');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enter: opens a group",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstEntrant}}/tournament-entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstEntrant}}",
+                "tournament-entries"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function expectLeaderboard(body) {",
+                  "    pm.expect(body).to.have.all.keys('tournamentId', 'groupId', 'startedAt', 'entries');",
+                  "    body.entries.forEach((e) => pm.expect(e).to.have.all.keys('userId', 'username', 'country', 'score'));",
+                  "}",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test('201 with a waiting group of one', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    expectLeaderboard(body);",
+                  "    pm.expect(body.startedAt).to.be.null;",
+                  "    pm.expect(body.entries).to.have.lengthOf(1);",
+                  "    pm.expect(body.entries[0].userId).to.eql(Number(pm.environment.get('firstEntrant')));",
+                  "    pm.expect(body.entries[0].score).to.eql(0);",
+                  "});",
+                  "pm.environment.set('tournamentId', body.tournamentId);",
+                  "pm.environment.set('groupId', body.groupId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enter: already entered",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstEntrant}}/tournament-entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstEntrant}}",
+                "tournament-entries"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('409 ALREADY_ENTERED', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(body.code).to.eql('ALREADY_ENTERED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enter: same country waits in another group",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{spare}}/tournament-entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{spare}}",
+                "tournament-entries"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('201 in a different, waiting group', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(body.groupId).to.not.eql(Number(pm.environment.get('groupId')));",
+                  "    pm.expect(body.startedAt).to.be.null;",
+                  "    pm.expect(body.entries).to.have.lengthOf(1);",
+                  "});",
+                  "pm.environment.set('waitingGroupId', body.groupId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enter: the other countries fill the group",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{entering}}/tournament-entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{entering}}",
+                "tournament-entries"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const others = JSON.parse(pm.environment.get('others'));",
+                  "const index = Number(pm.environment.get('otherIndex') || 0);",
+                  "pm.environment.set('otherIndex', index);",
+                  "pm.environment.set('entering', others[index]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const index = Number(pm.environment.get('otherIndex'));",
+                  "pm.test('201 in the first group, with ' + (index + 2) + ' members', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(body.groupId).to.eql(Number(pm.environment.get('groupId')));",
+                  "    pm.expect(body.entries).to.have.lengthOf(index + 2);",
+                  "});",
+                  "if (index < 3) {",
+                  "    pm.test('still waiting', () => pm.expect(body.startedAt).to.be.null);",
+                  "    pm.environment.set('otherIndex', index + 1);",
+                  "    pm.execution.setNextRequest('Enter: the other countries fill the group');",
+                  "} else {",
+                  "    pm.test('the fifth member starts the group, one per country', () => {",
+                  "        pm.expect(body.startedAt).to.be.a('string');",
+                  "        pm.expect(new Set(body.entries.map((e) => e.country)).size).to.eql(5);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enter: unknown user",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/999999999/tournament-entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "999999999",
+                "tournament-entries"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 USER_NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('USER_NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enter: invalid id",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/abc/tournament-entries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "abc",
+                "tournament-entries"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('400 VALIDATION_FAILED', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors[0].field).to.eql('userId');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Group leaderboard: scores in the started group",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "leaderboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.environment.get('baseUrl');",
+                  "pm.environment.unset('setupError');",
+                  "function levelUps(queue, done) {",
+                  "    if (queue.length === 0) {",
+                  "        done();",
+                  "        return;",
+                  "    }",
+                  "    const id = queue.shift();",
+                  "    pm.sendRequest({ url: base + '/api/v1/users/' + id + '/level-ups', method: 'POST' }, (err, res) => {",
+                  "        if (err || res.code !== 200) {",
+                  "            pm.environment.set('setupError', 'level-up of user ' + id + ' failed');",
+                  "            done();",
+                  "            return;",
+                  "        }",
+                  "        levelUps(queue, done);",
+                  "    });",
+                  "}",
+                  "function repeat(id, times) {",
+                  "    return Array(times).fill(id);",
+                  "}",
+                  "",
+                  "// fixed scores: others[0] 3, first entrant 2, others[1] 1, the last two 0;",
+                  "// the spare's two level-ups score nothing, their group is waiting",
+                  "const others = JSON.parse(pm.environment.get('others'));",
+                  "const first = pm.environment.get('firstEntrant');",
+                  "pm.environment.set('rankOrder', JSON.stringify([others[0], first, others[1], others[2], others[3]]));",
+                  "pm.sendRequest(base + '/api/v1/tournaments/' + pm.environment.get('tournamentId') + '/country-leaderboard', (err, res) => {",
+                  "    const before = {};",
+                  "    if (!err && res.code === 200) {",
+                  "        res.json().entries.forEach((e) => (before[e.country] = e.score));",
+                  "    }",
+                  "    pm.environment.set('countryScoresBefore', JSON.stringify(before));",
+                  "    const queue = repeat(others[0], 3).concat(repeat(first, 2), repeat(others[1], 1), repeat(pm.environment.get('spare'), 2));",
+                  "    levelUps(queue, () => {});",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('setup level-ups succeeded', () => {",
+                  "    pm.expect(pm.environment.get('setupError')).to.be.undefined;",
+                  "});",
+                  "",
+                  "function expectLeaderboard(body) {",
+                  "    pm.expect(body).to.have.all.keys('tournamentId', 'groupId', 'startedAt', 'entries');",
+                  "    body.entries.forEach((e) => pm.expect(e).to.have.all.keys('userId', 'username', 'country', 'score'));",
+                  "}",
+                  "",
+                  "const body = pm.response.json();",
+                  "const order = JSON.parse(pm.environment.get('rankOrder'));",
+                  "pm.test('200, started, sorted by score', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    expectLeaderboard(body);",
+                  "    pm.expect(body.startedAt).to.be.a('string');",
+                  "    pm.expect(body.entries.map((e) => e.userId)).to.eql(order.map(Number));",
+                  "    pm.expect(body.entries.map((e) => e.score)).to.eql([3, 2, 1, 0, 0]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Group leaderboard: waiting group",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{waitingGroupId}}/leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{waitingGroupId}}",
+                "leaderboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200, not started, every score 0', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.startedAt).to.be.null;",
+                  "    pm.expect(body.entries).to.have.lengthOf(1);",
+                  "    pm.expect(body.entries[0].userId).to.eql(Number(pm.environment.get('spare')));",
+                  "    pm.expect(body.entries[0].score).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Group leaderboard: unknown group",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/999999999/leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "999999999",
+                "leaderboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 GROUP_NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('GROUP_NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Group leaderboard: invalid id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/0/leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "0",
+                "leaderboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('400 VALIDATION_FAILED', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors[0].field).to.eql('groupId');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Country leaderboard",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tournaments/{{tournamentId}}/country-leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tournaments",
+                "{{tournamentId}}",
+                "country-leaderboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const countries = ['TURKEY', 'UNITED_STATES', 'UNITED_KINGDOM', 'FRANCE', 'GERMANY'];",
+                  "const players = JSON.parse(pm.environment.get('players'));",
+                  "const order = JSON.parse(pm.environment.get('rankOrder')).map(Number);",
+                  "const countryOf = {};",
+                  "Object.keys(players).forEach((c) => (countryOf[players[c]] = c));",
+                  "const before = JSON.parse(pm.environment.get('countryScoresBefore'));",
+                  "pm.test('200 with all five countries', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.tournamentId).to.eql(Number(pm.environment.get('tournamentId')));",
+                  "    pm.expect(body.entries.map((e) => e.country).sort()).to.eql(countries.slice().sort());",
+                  "});",
+                  "pm.test('each total grew by its player\\'s score', () => {",
+                  "    const scores = [3, 2, 1, 0, 0];",
+                  "    order.forEach((id, i) => {",
+                  "        const entry = body.entries.find((e) => e.country === countryOf[id]);",
+                  "        pm.expect(entry.score - (before[entry.country] || 0)).to.eql(scores[i]);",
+                  "    });",
+                  "});",
+                  "pm.test('sorted by score, ties in country order', () => {",
+                  "    for (let i = 1; i < body.entries.length; i++) {",
+                  "        const a = body.entries[i - 1];",
+                  "        const b = body.entries[i];",
+                  "        pm.expect(a.score > b.score || (a.score === b.score && countries.indexOf(a.country) < countries.indexOf(b.country))).to.be.true;",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Country leaderboard: unknown tournament",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tournaments/999999999/country-leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tournaments",
+                "999999999",
+                "country-leaderboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 TOURNAMENT_NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('TOURNAMENT_NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Country leaderboard: invalid id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tournaments/0/country-leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tournaments",
+                "0",
+                "country-leaderboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('400 VALIDATION_FAILED', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors[0].field).to.eql('tournamentId');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rank: every member",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{ranked}}/tournaments/{{tournamentId}}/rank",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{ranked}}",
+                "tournaments",
+                "{{tournamentId}}",
+                "rank"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const order = JSON.parse(pm.environment.get('rankOrder'));",
+                  "const index = Number(pm.environment.get('rankIndex') || 0);",
+                  "pm.environment.set('rankIndex', index);",
+                  "pm.environment.set('ranked', order[index]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const index = Number(pm.environment.get('rankIndex'));",
+                  "pm.test('200 with rank ' + (index + 1), () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body).to.have.all.keys('userId', 'tournamentId', 'groupId', 'rank', 'score');",
+                  "    pm.expect(body.userId).to.eql(Number(pm.environment.get('ranked')));",
+                  "    pm.expect(body.groupId).to.eql(Number(pm.environment.get('groupId')));",
+                  "    pm.expect(body.rank).to.eql(index + 1);",
+                  "    pm.expect(body.score).to.eql([3, 2, 1, 0, 0][index]);",
+                  "});",
+                  "if (index < 4) {",
+                  "    pm.environment.set('rankIndex', index + 1);",
+                  "    pm.execution.setNextRequest('Rank: every member');",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rank: waiting group",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{spare}}/tournaments/{{tournamentId}}/rank",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{spare}}",
+                "tournaments",
+                "{{tournamentId}}",
+                "rank"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('409 GROUP_NOT_STARTED', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(body.code).to.eql('GROUP_NOT_STARTED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rank: never entered",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{newcomer}}/tournaments/{{tournamentId}}/rank",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{newcomer}}",
+                "tournaments",
+                "{{tournamentId}}",
+                "rank"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 PARTICIPATION_NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('PARTICIPATION_NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rank: unknown tournament",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstEntrant}}/tournaments/999999999/rank",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstEntrant}}",
+                "tournaments",
+                "999999999",
+                "rank"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 TOURNAMENT_NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('TOURNAMENT_NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rank: unknown user",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/999999999/tournaments/{{tournamentId}}/rank",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "999999999",
+                "tournaments",
+                "{{tournamentId}}",
+                "rank"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 USER_NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('USER_NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rank: invalid id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/0/tournaments/{{tournamentId}}/rank",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "0",
+                "tournaments",
+                "{{tournamentId}}",
+                "rank"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('400 VALIDATION_FAILED', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(body.code).to.eql('VALIDATION_FAILED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors[0].field).to.eql('userId');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claim: before results are final",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstEntrant}}/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstEntrant}}",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('409 TOURNAMENT_NOT_ENDED', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(body.code).to.eql('TOURNAMENT_NOT_ENDED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claim: never entered",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{newcomer}}/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{newcomer}}",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('409 NO_REWARD_TO_CLAIM', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(body.code).to.eql('NO_REWARD_TO_CLAIM');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Claim: unknown user",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/999999999/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "999999999",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 USER_NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('USER_NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown path",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/nope",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "nope"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('404 NOT_FOUND', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(body.code).to.eql('NOT_FOUND');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const hour = new Date().getUTCHours();",
+              "if (hour >= 20) {",
+              "    throw new Error('Run the Day folder between 00:00 and 20:00 UTC');",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "After 20:01 UTC",
+      "description": "Run after 20:01 UTC on the same UTC day as Day, on the same stack, with the environment Day exported.",
+      "item": [
+        {
+          "name": "After: a level-up adds no score",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstPlace}}/level-ups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstPlace}}",
+                "level-ups"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const order = JSON.parse(pm.environment.get('rankOrder'));",
+                  "pm.environment.set('firstPlace', order[0]);",
+                  "pm.environment.set('secondPlace', order[1]);",
+                  "pm.environment.set('thirdPlace', order[2]);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200 with level and coins, after 20:00', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.coins).to.eql(5000 + 19 * 25 - 1000 + 3 * 25 + 25);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After: final scores and order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/groups/{{groupId}}/leaderboard",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "groups",
+                "{{groupId}}",
+                "leaderboard"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200, unchanged since 20:00', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.entries.map((e) => e.userId)).to.eql(JSON.parse(pm.environment.get('rankOrder')).map(Number));",
+                  "    pm.expect(body.entries.map((e) => e.score)).to.eql([3, 2, 1, 0, 0]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After: 1st place claims 10,000",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstPlace}}/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstPlace}}",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200 with +10,000 coins', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body).to.have.all.keys('id', 'username', 'level', 'coins', 'country');",
+                  "    pm.expect(body.coins).to.eql(5000 + 19 * 25 - 1000 + 3 * 25 + 25 + 10000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After: a repeated claim pays nothing",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstPlace}}/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstPlace}}",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('409 REWARD_ALREADY_CLAIMED', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(body.code).to.eql('REWARD_ALREADY_CLAIMED');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After: 2nd place claims 5,000",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{secondPlace}}/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{secondPlace}}",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200 with +5,000 coins', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.coins).to.eql(5000 + 19 * 25 - 1000 + 2 * 25 + 5000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After: 3rd place claims no coins",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{thirdPlace}}/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{thirdPlace}}",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200 with coins unchanged', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.coins).to.eql(5000 + 19 * 25 - 1000 + 1 * 25);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After: the unfilled group is refunded",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{spare}}/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{spare}}",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200 with the 1,000 fee back', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.coins).to.eql(5000 + 19 * 25 - 1000 + 2 * 25 + 1000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After: the refund is paid once",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{spare}}/reward-claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{spare}}",
+                "reward-claims"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('409 NO_REWARD_TO_CLAIM', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(body.code).to.eql('NO_REWARD_TO_CLAIM');",
+                  "});",
+                  "pm.test('error shape', () => {",
+                  "    pm.expect(body).to.have.all.keys('code', 'message', 'timestamp', 'path', 'fieldErrors');",
+                  "    pm.expect(body.path).to.eql(pm.request.url.getPath());",
+                  "    pm.expect(body.fieldErrors).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "After: the final rank",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{firstPlace}}/tournaments/{{tournamentId}}/rank",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{firstPlace}}",
+                "tournaments",
+                "{{tournamentId}}",
+                "rank"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('200: still 1st with 3', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(body.rank).to.eql(1);",
+                  "    pm.expect(body.score).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = new Date();",
+              "if (now.getUTCHours() < 20 || (now.getUTCHours() === 20 && now.getUTCMinutes() < 1)) {",
+              "    throw new Error('Run this folder after 20:01 UTC, the same day as Day');",
+              "}",
+              "if (!pm.environment.get('rankOrder')) {",
+              "    throw new Error('Run Day first, and pass the environment it exported');",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -39,3 +39,6 @@ build/
 .DS_Store
 __MACOSX/
 .claude/settings.local.json
+
+### Postman run state ###
+postman/*.run.json

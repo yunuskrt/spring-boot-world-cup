@@ -22,7 +22,7 @@ This todo file is for developer-side use.
 - [x] **Phase 12 — Tournament Settlement**: Freeze final scores and ranks at 20:00; unfilled-group handling.
 - [x] **Phase 13 — Claim Reward**: 10,000 / 5,000 coins once, after the end; blocks re-entry until claimed.
 - [x] **Phase 14 — Load & Concurrency Tests**: Parallel level-up, entry, matching and claim invariants.
-- [ ] **Phase 15 — Docs & Postman**: readme.md design choices, Postman collection, final Docker check.
+- [x] **Phase 15 — Docs & Postman**: readme.md design choices, Postman collection, final Docker check.
 
 ---
 
