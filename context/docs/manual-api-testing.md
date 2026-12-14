@@ -510,7 +510,7 @@ echo "-- groups by lane:"; db "SELECT lane, COUNT(*), SUM(started_at IS NOT NULL
 | The other 99 at once | `99 201`: no **500**, so no parallel join broke the one-country-per-group key |
 | Participations and groups | **100** participations. Groups: at least as many as the biggest country has users; a few more under load, as entries spread over matchmaking lanes |
 | The three integrity queries | Print nothing: no country twice in a group, no group over 5, a start time exactly when full, and every `member_count` matches its rows |
-| Groups by lane | Mostly lane 0; other lanes only where entries met at once |
+| Groups by lane | Lane 0 has the most; entries that meet at once spread over the other lanes |
 
 #### 3. A reward pays once (any time)
 

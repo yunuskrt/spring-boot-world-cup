@@ -23,6 +23,7 @@ A single Spring Boot service. MySQL is the record and the only data source (Open
 - **Build + every check**: `./mvnw verify` (unit + integration tests, Spotless check, Checkstyle). Needs Docker running: integration tests use Testcontainers MySQL.
 - **Unit tests**: `./mvnw test`, one class: `./mvnw test -Dtest=ClassNameTest`
 - **Load measurement**: `./mvnw verify -Pload` runs only `LoadMeasurementIT` (`-Dload.clients=50` for one level). Not part of `./mvnw verify`.
+- **Postman**: with the stack up, `npx newman run postman/world-cup.postman_collection.json -e postman/world-cup.postman_environment.json --folder Day --export-environment postman/day.run.json` (00:00–20:00 UTC), then after 20:01 UTC the same day `npx newman run postman/world-cup.postman_collection.json -e postman/day.run.json --folder "After 20:01 UTC"`.
 - **Format**: `./mvnw spotless:apply`
 - **Lint**: `./mvnw checkstyle:check`
 

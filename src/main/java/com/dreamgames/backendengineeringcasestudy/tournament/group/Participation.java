@@ -76,8 +76,4 @@ public class Participation {
     public int getScore() {
         return score;
     }
-
-    public Instant getLastScoredAt() {
-        return lastScoredAt;
-    }
 }
